@@ -18,18 +18,18 @@ const RECHARGE_EVERY = 3;
 const WALL_MAX = 5;
 
 const TRAPS = {
-  hole: { name: 'バグ穴', mark: 'バ', cost: 4, damage: 40 },
-  encounter: { name: 'エンカウント', mark: 'エ', cost: 2, damage: 20 },
-  talk: { name: '強制会話', mark: '会', cost: 2, damage: 0 },
-  dummy: { name: 'ダミー', mark: 'ダ', cost: 1, damage: 0 },
-  curse: { name: '呪い', mark: '呪', cost: null, damage: 10 }
+  hole: { name: 'バグ穴', cost: 4, damage: 40 },
+  encounter: { name: 'エンカウント', cost: 2, damage: 20 },
+  talk: { name: '強制会話', cost: 2, damage: 0 },
+  dummy: { name: 'ダミー', cost: 1, damage: 0 },
+  curse: { name: '呪い', cost: null, damage: 10 }
 };
 const ITEMS = {
   // passable: キャラは通れて、上にいても何も起きない。life: 置いてから消えるまでのターン数
-  lunch: { name: '回復弁当', mark: '弁', hp: 30, group: 'heal', passable: true, life: 3 },
-  chest: { name: '宝箱', mark: '宝', hp: 10, group: 'chest' },
-  fake: { name: '偽の宝箱', mark: '偽', hp: -30, group: 'chest' },
-  save: { name: 'セーブの光', mark: '光', hp: 20, group: 'heal', passable: true, life: 3 }
+  lunch: { name: '回復弁当', hp: 30, group: 'heal', passable: true, life: 3 },
+  chest: { name: '宝箱', hp: 10, group: 'chest' },
+  fake: { name: '偽の宝箱', hp: -30, group: 'chest' },
+  save: { name: 'セーブの光', hp: 20, group: 'heal', passable: true, life: 3 }
 };
 
 // interfere.type: 'attr' は相手キャラを属性勝負、'object' は隣の物を消す
@@ -324,7 +324,14 @@ function moveChar(s, c, path, say) {
   if (c.rooted) return;
   const name = CHARS[c.id].name;
   const from = { ...c.pos };
-  const arrived = () => { if (!same(from, c.pos)) say(name + ' が移動した', from, c.pos); };
+  // まだ出来事にしていない道。先頭は歩き始めのマス
+  let trail = [{ ...c.pos }];
+  const arrived = () => {
+    if (same(from, c.pos)) return;
+    say.walks = [{ id: c.id, path: trail }];
+    trail = [{ ...c.pos }];
+    say(name + ' が移動した', from, c.pos);
+  };
   for (const to of path.slice(0, CHARS[c.id].move)) {
     if (dist(c.pos, to) !== 1) {
       arrived();
@@ -337,6 +344,7 @@ function moveChar(s, c, path, say) {
       return;
     }
     c.pos = { ...to };
+    trail.push({ ...to });
     // 罠などの出来事は、移動の出来事のあとに並べる
     const messages = [];
     const stop = charTrap(s, c, (...args) => messages.push(args));
@@ -363,6 +371,11 @@ function resolve(s, plans, random = Math.random, onEvent = () => {}) {
     // 能力を使って最初の出来事には、使ったキャラを付ける（画面の演出に使う）
     if (say.cutin) event.cutin = say.cutin;
     say.cutin = null;
+    // 歩いて移動した出来事には、通ったマスを順に付ける（画面で歩かせるのに使う）
+    if (say.walks) event.walks = say.walks;
+    say.walks = null;
+    // 両陣営の行動（夜）のあと、勇者が起きてからの出来事（昼）
+    if (say.day) event.day = true;
     events.push(event);
     onEvent(event, s);
   };
@@ -370,6 +383,7 @@ function resolve(s, plans, random = Math.random, onEvent = () => {}) {
   for (const side of ['npc', 'demon']) {
     for (const op of (plans[side] && plans[side].ops) || []) runOp(s, side, op, say, used);
   }
+  say.day = true;
   moveHero(s, say);
   if (!s.winner) resolveAdjacency(s, say, random);
 
@@ -377,7 +391,7 @@ function resolve(s, plans, random = Math.random, onEvent = () => {}) {
 
   if (!s.winner && s.turn >= DRAW_TURN) {
     s.winner = 'draw';
-    say(DRAW_TURN + 'ターンが終わった。夜が明けて、引き分け！');
+    say(DRAW_TURN + 'ターンが終わった。決着がつかず、引き分け！');
   }
 
   for (const c of s.chars) {
@@ -653,21 +667,65 @@ function resolveAdjacency(s, say, random) {
   }
 }
 
-const dirRank = (from, to) => {
-  const i = DIRS.findIndex((d) => dist(add(from, d), to) < dist(from, to));
-  return i < 0 ? DIRS.length : i;
-};
+// 経路の計算は CPU が何度もくり返すので、マスを番号にして速く調べる
+const index = (p) => p.y * SIZE + p.x;
+const CELLS = Array.from({ length: SIZE * SIZE }, (_, i) => ({ x: i % SIZE, y: Math.floor(i / SIZE) }));
+const NEXT = CELLS.map((p) => neighbors(p).map(index));
+const INDEX_OF = new Map(CELLS.map((p, i) => [key(p), i]));
 
-function heroTarget(s) {
+// goal から各マスまでの歩数（行けないマスは -1）。壁は通れない。通ったマスは、引き返し用の物を目指すときだけ通れる。
+// until のどれかに着いたら、同じ歩数のマスまで調べて打ち切る
+function walkField(s, goal, { lured = false, avoidChars = false, until = [] } = {}) {
+  const closed = new Uint8Array(SIZE * SIZE);
+  for (const w of s.walls) closed[INDEX_OF.get(w.k)] = 1;
+  if (!lured) for (const k of s.hero.visited) closed[INDEX_OF.get(k)] = 1;
+  if (avoidChars) for (const c of s.chars) if (inBoard(c.pos)) closed[index(c.pos)] = 1;
+  const field = new Int16Array(SIZE * SIZE).fill(-1);
+  const start = index(goal);
+  if (closed[start]) return field;
+  field[start] = 0;
+  const queue = [start];
+  let limit = until.includes(start) ? 0 : SIZE * SIZE;
+  for (let i = 0; i < queue.length && field[queue[i]] < limit; i++) {
+    for (const n of NEXT[queue[i]]) {
+      if (field[n] >= 0 || closed[n]) continue;
+      field[n] = field[queue[i]] + 1;
+      queue.push(n);
+      if (until.includes(n)) limit = Math.min(limit, field[n]);
+    }
+  }
+  return field;
+}
+
+// 勇者のマスから goal までの、いちばん短い道。steps は歩数、cell は最初の一歩。道がなければ null
+function wayTo(s, goal, avoidChars = false) {
   const here = s.hero.pos;
+  const around = NEXT[index(here)];
+  const field = walkField(s, goal, { lured: s.lures.includes(key(goal)), avoidChars, until: around });
+  // 同じ歩数の道が複数あれば、目標と扉に直線で近い方、次に上→右→左→下（neighbors の順）
+  const score = (i) => [field[i], dist(CELLS[i], goal), dist(CELLS[i], DOOR)];
+  let best = -1;
+  for (const i of around) if (field[i] >= 0 && (best < 0 || compare(score(i), score(best)) < 0)) best = i;
+  return best < 0 ? null : { steps: field[best] + 1, cell: { ...CELLS[best] } };
+}
+
+// 目指す物。近さは、壁と通ったマスをよけて歩いたときの歩数で比べる
+function heroTarget(s) {
   const list = Object.entries(s.items)
     .map(([k, type]) => ({ pos: parseKey(k), name: ITEMS[type].name, group: ITEMS[type].group }))
     .concat([{ pos: DOOR, name: '扉', group: 'door' }])
-    .filter((t) => !visited(s, t.pos) && dist(here, t.pos) <= SIGHT);
+    .filter((t) => dist(s.hero.pos, t.pos) <= SIGHT)
+    .map((t) => ({ ...t, way: wayTo(s, t.pos) }))
+    .filter((t) => t.way && t.way.steps <= SIGHT);
   if (!list.length) return { pos: DOOR, name: '扉' };
   const preferred = s.hp <= 50 ? 'heal' : 'chest';
-  const score = (t) => [dist(here, t.pos), t.group === preferred ? 0 : 1, dist(t.pos, DOOR), dirRank(here, t.pos)];
-  return list.sort((a, b) => compare(score(a), score(b)))[0];
+  // 扉からの歩数。同じ近さの物を比べるときだけ調べる
+  const toDoor = list.length > 1 ? walkField(s, DOOR, { lured: true }) : null;
+  const doorSteps = (p) => (toDoor && toDoor[index(p)] >= 0 ? toDoor[index(p)] : SIZE * SIZE);
+  const score = (t) => [t.way.steps, t.group === preferred ? 0 : 1, doorSteps(t.pos),
+    DIRS.findIndex((d) => dist(add(s.hero.pos, d), t.pos) < dist(s.hero.pos, t.pos))];
+  const { way, ...target } = list.sort((a, b) => compare(score(a), score(b)))[0];
+  return target;
 }
 
 function compare(a, b) {
@@ -675,20 +733,24 @@ function compare(a, b) {
   return 0;
 }
 
-// 勇者の次の一歩を、盤を変えずに判断する
+// キャラをよける道がこの歩数より長くなるなら、よけずに待って押し通る
+const AROUND_LIMIT = 2;
+
+// 勇者の次の一歩を、盤を変えずに判断する。今の盤だけから、毎回計算し直す
 function heroIntent(s) {
   const here = s.hero.pos;
   const target = heroTarget(s);
-  // 引き返し用の物を目指すときは、近づく向きに限って、通ったマスも歩ける
-  const lured = s.lures.includes(key(target.pos));
-  const options = neighbors(here).filter((p) => !charAt(s, p) && !wallAt(s, p) &&
-    (!visited(s, p) || (lured && dist(p, target.pos) < dist(here, target.pos))));
-  const score = (p) => [dist(p, target.pos), dist(p, DOOR), DIRS.findIndex((d) => same(add(here, d), p))];
-  options.sort((a, b) => compare(score(a), score(b)));
-  if (options.length) return { type: 'step', to: options[0], target };
+  const through = wayTo(s, target.pos);
+  if (through) {
+    const around = wayTo(s, target.pos, true);
+    const way = around && around.steps <= through.steps + AROUND_LIMIT ? around : through;
+    return charAt(s, way.cell) ? { type: 'wait', to: here, blocker: way.cell, target }
+      : { type: 'step', to: way.cell, target };
+  }
+  // まだ通っていないマスだけでは行けないので、来た道を戻る
   const back = s.hero.path[s.hero.path.length - 2];
   if (back && !charAt(s, back) && !wallAt(s, back)) return { type: 'back', to: back, target };
-  return { type: 'wait', to: here, target };
+  return { type: 'wait', to: here, blocker: back, target };
 }
 
 // 勇者の予報。キャラは今の位置のまま、伏せた罠はないものとして数歩先まで進める。
@@ -731,23 +793,30 @@ function moveHero(s, say) {
       say('呪いで逆へ進もうとしたが、進めない');
       return;
     }
-    say('呪いで勇者は逆へ進む', hero.pos, to);
+    const here = { ...hero.pos };
+    hero.pos = { ...to };
+    say.walks = [{ id: 'hero', path: [here, { ...to }] }];
+    say('呪いで勇者は逆へ進む', here, to);
     hero.path.push({ ...to });
     enter(s, to, say);
     return;
   }
   if (intent.type === 'wait') {
     hero.blocked += 1;
-    const wall = DIRS.map((d) => add(hero.pos, d)).find((p) => inBoard(p) && charAt(s, p));
-    if (hero.blocked < 2 || !wall) {
+    // 進みたいマスにいるキャラ
+    const spot = intent.blocker;
+    if (hero.blocked < 2 || !spot || !charAt(s, spot)) {
       say('勇者は道をふさがれて待っている');
       return;
     }
-    const c = charAt(s, wall);
-    c.pos = { ...hero.pos };
-    say('勇者は ' + CHARS[c.id].name + ' と場所を入れ替えて押し通る', hero.pos, wall);
-    hero.path.push({ ...wall });
-    enter(s, wall, say);
+    const c = charAt(s, spot);
+    const here = { ...hero.pos };
+    c.pos = { ...here };
+    hero.pos = { ...spot };
+    say.walks = [{ id: 'hero', path: [here, { ...spot }] }, { id: c.id, path: [{ ...spot }, here] }];
+    say('勇者は ' + CHARS[c.id].name + ' と場所を入れ替えて押し通る', here, spot);
+    hero.path.push({ ...spot });
+    enter(s, spot, say);
     return;
   }
   const text = intent.type === 'back' ? '勇者が来た道を戻った' : '勇者が進んだ（目標は' + intent.target.name + '）';
@@ -755,6 +824,7 @@ function moveHero(s, say) {
   if (intent.type === 'back') hero.path.pop();
   else hero.path.push({ ...intent.to });
   hero.pos = { ...intent.to };
+  say.walks = [{ id: 'hero', path: [from, { ...intent.to }] }];
   say(text, from, intent.to);
   enter(s, intent.to, say);
 }

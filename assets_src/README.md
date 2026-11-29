@@ -4,9 +4,9 @@
 
 | フォルダ | 内容 | ゲームで使う場所 | 変換後 |
 |---|---|---|---|
-| `chibi/` | デフォルメした全身（ミナ・リコ・ルル・ドグマ・ミミック・ヴェルグ・勇者） | 盤のコマ、キャラの選択ボタン、タイトル | `game/assets/chibi/` |
+| `chibi/` | デフォルメした全身（ミナ・リコ・ルル・ドグマ・ミミック・ヴェルグ・勇者）、眠る勇者のテント（`tent`）、NPC が隠れる岩の張りぼて（`hide_left` / `hide_right`。目の向きが違う） | 盤のコマ、キャラの選択ボタン、タイトル | `game/assets/chibi/` |
 | `chars/` | 能力を使ったときに出す絵（6人） | 結果の再生で、盤に重ねて表示 | `game/assets/cutin/` |
-| `stage/` | 洞窟ステージ（床・岩・扉・背景） | 盤の床、壁、ボス部屋の扉、画面の背景 | `game/assets/stage/` |
+| `stage/` | 洞窟ステージ（床・岩・扉・昼と夜の背景。`cave_bg` は描き直しの元で、ゲームでは使わない） | 盤の床、壁、ボス部屋の扉、画面の背景 | `game/assets/stage/` |
 
 ## 変換のしかた
 
@@ -86,7 +86,17 @@ node tools/convert_art.js
 | boss_door | the ominous boss room door, heavy arched double door of dark wood and iron with a glowing red gem, in a stone arch, front view.（背景は緑） |
 | cave_bg | vertical 9:16, inside a mysterious cave at night, rocks and stalactites framing the edges, torches and glowing blue crystals, the central area dark and uncluttered for UI and text. |
 
+### 昼と夜の背景、テント、岩の張りぼて
+
+| 絵 | 添付 | 指定した内容 |
+|---|---|---|
+| cave_day | cave_bg | Edit the attached image. 同じ洞窟・角度・構図のまま明るい昼にする。天井に大きな穴を開け、水色の空と白い雲を見せて、金色の日差しを差し込ませる。たいまつは消えるか弱く、水晶の光は控えめ。中央は落ち着かせる。9:16。人物と文字はなし |
+| cave_night | cave_day を作ったチャットの続き | Edit the image you just made. 同じ構図のまま、静かな深夜にする。穴からは紺色の星空と三日月、青白い月明かり。水晶は青と紫に光り、小さなたいまつが弱く燃える。9:16。人物と文字はなし |
+| tent | chibi/hero | 勇者のコマと同じ質感で、小さな青いテント（赤い縁取りと小さな赤い旗）。入口が開き、赤い毛布にくるまって眠る勇者の頭が見える。盾が立てかけてあり、小さなランタンが灯る。背景は緑一色。Z の記号や文字はなし |
+| hide_right | stage/cave_rock（色と質感の参考） | 段ボールと紙で作った、手作りと分かる岩の張りぼて。テープ、段ボールの縁、支えの棒。のぞき穴から大きな目が出て、横をうかがう（できた絵の瞳は画面の右向き）。下から小さな足が見える。背景は緑一色 |
+| hide_left | hide_right を作ったチャットの続き | Edit the image you just made. 形や位置はすべて同じまま、瞳だけを画面の左向きにする |
+
 ## まだない絵
 
 - タイトルの絵、勝ちの場面（NPC 側・魔王軍）
-- 弁当・宝箱・セーブの光の絵（いまは文字の印）
+- 弁当・宝箱・セーブの光の絵（いまはコードで描くアイコン）

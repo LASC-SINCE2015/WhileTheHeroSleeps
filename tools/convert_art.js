@@ -21,12 +21,14 @@ const SETS = [
   { from: 'assets_src/stage', to: 'game/assets/stage', size: 192, quality: 0.88 }
 ];
 // 背景を透明にしないで、そのまま使う絵と、その大きさ
-const OPAQUE = { cave_floor: { size: 720, quality: 0.8 }, cave_bg: { size: 1280, quality: 0.78 } };
+const OPAQUE = { cave_floor: { size: 720, quality: 0.8 }, cave_day: { size: 1280, quality: 0.78 }, cave_night: { size: 1280, quality: 0.78 } };
+// ゲームでは使わず、描き直しの参考として残している絵
+const SKIP = ['cave_bg'];
 
 const jobs = SETS.flatMap((set) => {
   const dir = path.join(ROOT, set.from);
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter((f) => /\.(jpg|png)$/i.test(f))
+  return fs.readdirSync(dir).filter((f) => /\.(jpg|png)$/i.test(f) && !SKIP.includes(f.replace(/\.\w+$/, '')))
     .map((file) => {
       const name = file.replace(/\.\w+$/, '');
       return { ...set, ...OPAQUE[name], opaque: Boolean(OPAQUE[name]), file, name };

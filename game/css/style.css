@@ -1,7 +1,15 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root { --npc: #3b82d6; --demon: #d0453c; --hero: #f5c518; --ink: #f3efe4; --night: #171a2b; --panel: #232742; --line: #454a6e; }
 body { font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif; background: var(--night); color: var(--ink); font-size: 14px; line-height: 1.5; }
-body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgba(12, 14, 26, .42), rgba(12, 14, 26, .62)), url("../assets/stage/cave_bg.webp") center top / cover no-repeat; }
+/* 背景の洞窟。夜の絵の上に昼の絵を重ね、時間帯でゆっくり出し入れする。#sky は夜明けと夕焼けの光 */
+body::before, body::after, #sky { content: ""; position: fixed; inset: 0; pointer-events: none; }
+body::before { z-index: -3; background: linear-gradient(rgba(8, 10, 24, .30), rgba(8, 10, 24, .50)), url("../assets/stage/cave_night.webp") center top / cover no-repeat; }
+body::after { z-index: -2; background: linear-gradient(rgba(20, 16, 20, .30), rgba(12, 14, 26, .55)), url("../assets/stage/cave_day.webp") center top / cover no-repeat; opacity: 0; transition: opacity 2.8s ease-in-out; }
+body[data-time="dawn"]::after, body[data-time="day"]::after { opacity: 1; }
+#sky { z-index: -1; opacity: 0; }
+body[data-time="dawn"] #sky { background: linear-gradient(rgba(255, 252, 240, .85), rgba(255, 214, 190, .45) 45%, rgba(190, 200, 255, .15)); animation: sky-glow 3.2s ease-in-out; }
+body[data-time="dusk"] #sky { background: linear-gradient(rgba(255, 128, 50, .75), rgba(196, 66, 96, .45) 45%, rgba(54, 36, 110, .25)); animation: sky-glow 3.2s ease-in-out; }
+@keyframes sky-glow { 0%, 100% { opacity: 0; } 45% { opacity: 1; } }
 #app { max-width: 480px; margin: 0 auto; padding: 8px 10px 32px; }
 
 button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 6px; cursor: pointer; touch-action: manipulation; }
@@ -18,6 +26,13 @@ h2 { font-size: 17px; margin: 6px 0; }
 .center { text-align: center; padding-top: 18vh; }
 .center p { margin: 8px 0; }
 .title h1 { font-size: 38px; line-height: 1.25; letter-spacing: .08em; color: var(--hero); text-shadow: 0 3px 0 #000; }
+.title { padding-top: 6vh; }
+.title h2 { font-size: 14px; margin: 14px 0 0; }
+.title button.big { margin: 8px 0; padding: 10px; }
+.title button small { font-size: 11px; }
+button.side-pick { color: #fff; font-weight: bold; }
+button.side-pick.npc { background: var(--npc); border-color: var(--npc); }
+button.side-pick.demon { background: var(--demon); border-color: var(--demon); }
 .version { font-size: 11px; color: #8286a8; margin-top: 24px; }
 .handoff h2 { font-size: 28px; padding: 10px; border-radius: 10px; }
 .handoff.npc h2 { background: var(--npc); }
@@ -39,7 +54,9 @@ h2 { font-size: 17px; margin: 6px 0; }
 .hint { background: var(--panel); border-radius: 6px; padding: 5px 8px; font-size: 12px; margin: 6px 0; }
 .hint.warn { background: #6b2a2a; font-weight: bold; }
 
-.board { display: grid; grid-template-columns: repeat(10, 1fr); background: url("../assets/stage/cave_floor.webp") center / cover; border: 3px solid #2b231c; border-radius: 6px; box-shadow: 0 4px 18px rgba(0, 0, 0, .6); margin: 4px 0; overflow: hidden; }
+.board { display: grid; grid-template-columns: repeat(10, 1fr); background: url("../assets/stage/cave_floor.webp") center / cover; border: 3px solid #2b231c; border-radius: 6px; box-shadow: 0 4px 18px rgba(0, 0, 0, .6); margin: 4px 0; overflow: hidden; position: relative; }
+.walker { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
+.walker .token img { transform-origin: 50% 90%; }
 .cell { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-right: 1px solid rgba(40, 28, 18, .35); border-bottom: 1px solid rgba(40, 28, 18, .35); border-radius: 0; background: transparent; color: #222; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .cell.noentry { background: repeating-linear-gradient(45deg, transparent 0 4px, rgba(30, 20, 12, .22) 4px 6px); }
 .cell.visited { background: rgba(20, 16, 30, .36); }
@@ -72,23 +89,24 @@ h2 { font-size: 17px; margin: 6px 0; }
 .attr { position: absolute; right: 0; top: 0; z-index: 1; font-size: 8px; font-weight: bold; color: #fff; border-radius: 3px; line-height: 1.2; padding: 0 1px; }
 .attr.npc { background: #2463b5; }
 .attr.demon { background: #b5322b; }
-.gatename { font-size: 10px; font-weight: bold; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
-.item { border: 2px solid #8a5a00; background: #ffe9b0; border-radius: 4px; padding: 0 2px; font-weight: bold; font-size: 12px; line-height: 1.3; }
-.item.fake { background: #e9ccf5; border-color: #6d2a8a; }
-.item.fading { opacity: .38; border-style: dashed; }
-.item.under { position: absolute; left: 0; bottom: 0; font-size: 9px; border-width: 1px; line-height: 1.1; padding: 0 1px; }
-.trap { position: absolute; left: 1px; top: 0; font-size: 10px; font-weight: bold; color: #c00; line-height: 1.1; }
-.trap.found { background: #ffe94d; border: 1px solid #c00; border-radius: 3px; padding: 0 1px; }
-.snare { position: absolute; left: 1px; bottom: 0; font-size: 9px; font-weight: bold; color: #fff; background: #2463b5; border-radius: 3px; padding: 0 1px; line-height: 1.2; }
+.icon { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.item { width: 82%; height: 82%; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); }
+.item.fading { opacity: .38; }
+.item.under { position: absolute; left: 0; bottom: 0; z-index: 1; width: 48%; height: 48%; }
+.trap { position: absolute; left: 0; top: 0; z-index: 1; width: 48%; height: 48%; padding: 1px; background: rgba(255, 255, 255, .85); border: 1px solid #c00; border-radius: 4px; }
+.trap.alone { left: 11%; top: 11%; width: 78%; height: 78%; padding: 2px; background: rgba(120, 10, 10, .32); border-radius: 6px; }
+.trap.found, .trap.alone.found { background: #ffe94d; border-width: 2px; }
+.snare { position: absolute; left: 0; bottom: 0; z-index: 1; width: 48%; height: 48%; padding: 1px; background: #2463b5; border-radius: 4px; }
 .sense { position: absolute; right: 0; bottom: 0; font-size: 9px; font-weight: bold; background: #fff3a0; border: 1px solid #a80; border-radius: 3px; color: #000; line-height: 1.1; padding: 0 1px; }
 .ghost { position: absolute; inset: 8%; border: 1px dashed #777; border-radius: 50%; display: flex; justify-content: center; }
 .ghost img { height: 100%; width: 100%; object-fit: contain; opacity: .28; filter: grayscale(1); pointer-events: none; }
 .order { position: absolute; left: 0; top: 0; z-index: 1; min-width: 13px; height: 13px; border-radius: 7px; background: #176b31; color: #fff; font-size: 9px; font-weight: bold; line-height: 13px; text-align: center; }
 .order.ability { background: #7b2fbf; }
 .order.inline { position: static; flex: none; min-width: 18px; height: 18px; border-radius: 9px; line-height: 18px; font-size: 11px; }
-.wallname { color: #fff; font-weight: bold; font-size: 11px; }
 .route { position: absolute; font-size: 18px; color: #0b57b0; pointer-events: none; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
-.past { font-size: 9px; font-weight: bold; color: #c00; background: #fff; border-radius: 3px; word-break: break-all; line-height: 1.1; position: absolute; left: 0; right: 0; top: 1px; }
+.past { position: absolute; inset: 0; z-index: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; }
+.past span { display: flex; align-items: center; font-size: 9px; font-weight: bold; line-height: 1; color: #c00; background: rgba(255, 255, 255, .9); border-radius: 3px; padding: 1px; }
+.past .icon { width: 13px; height: 13px; }
 
 .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
 .tabs button.npc { border-bottom: 4px solid var(--npc); }
@@ -96,6 +114,7 @@ h2 { font-size: 17px; margin: 6px 0; }
 .tabs button.todo { box-shadow: 0 0 0 2px #ff8a00; }
 .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
 .actions button { font-size: 12px; }
+.actions button .icon { width: 28px; height: 28px; margin: 0 auto 2px; }
 .actions.two { grid-template-columns: 1fr 1fr; }
 .actions.two button { padding: 14px; font-size: 14px; }
 .tag { border-radius: 4px; padding: 0 5px; font-size: 11px; font-weight: bold; }
@@ -113,9 +132,10 @@ h2 { font-size: 17px; margin: 6px 0; }
 .log li { border-bottom: 1px dotted var(--line); padding: 2px 0; }
 .legend { margin-top: 10px; font-size: 12px; color: #b9bbd4; }
 .legend ul { padding-left: 18px; }
-.legend .trap { position: static; font-size: 12px; background: #fff; padding: 0 2px; border-radius: 3px; }
-.legend .trap.found { background: #ffe94d; }
+.legend .key { display: inline-block; width: 20px; height: 20px; padding: 1px; vertical-align: middle; background: rgba(255, 255, 255, .18); border-radius: 4px; }
+.legend .key.found { background: #ffe94d; }
 .end h2 { font-size: 28px; color: var(--hero); text-align: center; margin-top: 16px; }
+.end h2 small { display: block; font-size: 15px; color: var(--ink); }
 .end h3 { margin-top: 12px; }
 details summary { cursor: pointer; margin: 8px 0; }
 
@@ -133,3 +153,42 @@ details summary { cursor: pointer; margin: 8px 0; }
 @keyframes cutin { 0% { opacity: 0; } 8%, 68% { opacity: 1; } 82%, 100% { opacity: 0; visibility: hidden; } }
 @keyframes cutin-slide { from { transform: translateX(35%) scale(1.06); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .cutin img { animation: none; } }
+
+/* 床にかかる、時間帯の光。コマが見づらくならないように、コマより下に敷く */
+.board::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: transparent; }
+.board.time-night::before { background: rgba(22, 34, 100, .46); }
+.board.time-dawn::before { animation: board-dawn 3.2s ease-in-out both; }
+.board.time-dusk::before { animation: board-dusk 3.2s ease-in-out both; }
+@keyframes board-dawn { 0% { background-color: rgba(22, 34, 100, .46); } 50% { background-color: rgba(255, 249, 230, .52); } 100% { background-color: rgba(255, 249, 230, 0); } }
+@keyframes board-dusk { 0% { background-color: rgba(255, 130, 40, 0); } 45% { background-color: rgba(255, 112, 36, .40); } 100% { background-color: rgba(22, 34, 100, .46); } }
+
+/* テントで眠る勇者 */
+.token.asleep img { width: 108%; height: 100%; }
+.zzz { position: absolute; left: 0; top: 0; z-index: 1; display: flex; align-items: flex-end; font-size: 9px; font-weight: bold; line-height: 1; color: #eaf2ff; text-shadow: 0 0 3px #000; }
+.zzz i { font-style: normal; animation: snore 2.1s ease-in-out infinite; }
+.zzz i:nth-child(2) { animation-delay: .35s; }
+.zzz i:nth-child(3) { animation-delay: .7s; font-size: 11px; }
+@keyframes snore { 0%, 100% { opacity: .15; transform: translateY(2px); } 50% { opacity: 1; transform: translateY(-3px); } }
+
+/* 岩の張りぼて。2 枚の絵を交互に出して、目をきょろきょろさせる */
+.peek { position: relative; display: block; width: 100%; height: 94%; }
+.token .peek img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+.token .peek img + img { opacity: 0; }
+.token .peek img + img { animation: peek-right 2.6s steps(1, end) infinite; animation-delay: calc(var(--order) * -.9s); }
+.token .peek img:first-child { animation: peek-left 2.6s steps(1, end) infinite; animation-delay: calc(var(--order) * -.9s); }
+@keyframes peek-left { 0% { opacity: 1; } 42% { opacity: 0; } 88% { opacity: 1; } }
+@keyframes peek-right { 0% { opacity: 0; } 42% { opacity: 1; } 88% { opacity: 0; } }
+
+/* 姿の入れ替わり */
+.token.leaving { animation: leave 3s ease both; }
+.token.arriving { animation: arrive 3s ease both; }
+@keyframes leave { 0%, 38% { opacity: 1; } 62%, 100% { opacity: 0; } }
+@keyframes arrive { 0%, 42% { opacity: 0; transform: translateY(-35%); } 66% { opacity: 1; transform: none; } 74% { transform: translateY(-8%); } 82%, 100% { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  body::after { transition: none; }
+  #sky, .board::before { animation: none !important; }
+  .zzz i, .token .peek img { animation: none !important; }
+  .token.leaving { display: none; }
+  .token.arriving { animation: none; }
+}

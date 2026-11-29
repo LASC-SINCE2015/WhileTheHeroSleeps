@@ -1,17 +1,23 @@
-// 画面の切り替え。いまは 1 台の端末を 2 人で交互に使う。
+// 画面の切り替え。1 人で CPU と遊ぶか、1 台の端末を 2 人で交互に使う。
 // 試合の中身は match.js が持ち、画面には getView / viewFor の結果だけを渡す。
 import * as R from '../core/rules.js';
 import { createMatch, submitSetup, submitPlan, getView } from '../core/match.js';
 import { viewFor } from '../core/view.js';
+import { createCpu } from '../core/cpu.js';
 import { CONFIG } from '../config.js';
 import { $, button, has } from './dom.js';
 import { boardHtml, legendHtml } from './board.js';
 import { createPlanner } from './planner.js';
+import { walkPieces } from './walk.js';
+import { icon } from './icons.js';
 import { pieceImg, cutinSrc, preload } from './art.js';
 
 const root = $('#app');
 let match = null;
-// いまの画面。{ render(), onCell?(p), onAct?(act, data), start?(), dispose?() }
+// 1 人で遊ぶときの相手。2 人で遊ぶときは null
+let cpu = null;
+const other = (role) => (role === 'npc' ? 'demon' : 'npc');
+// いまの画面。{ render(), time?(), onCell?(p), afterCell?(), onAct?(act, data), start?(), dispose?() }
 let screen = null;
 
 function show(next) {
@@ -22,7 +28,11 @@ function show(next) {
   if (screen.start) screen.start();
 }
 
-const render = () => { root.innerHTML = screen.render(); };
+// 背景の空は、画面の時間帯に合わせる。指定がなければ夜
+const render = () => {
+  document.body.dataset.time = screen.time ? screen.time() : 'night';
+  root.innerHTML = screen.render();
+};
 
 function header(view) {
   const level = view.hp <= 30 ? 'low' : view.hp <= 50 ? 'mid' : '';
@@ -33,17 +43,28 @@ function header(view) {
 
 // ---- タイトル ----
 function titleScreen() {
+  const solo = (role, text) => button('solo', R.SIDE_NAME[role] + 'で遊ぶ<small>' + text + '</small>', { data: { role }, cls: 'big side-pick ' + role });
   return {
     render: () => '<section class="center title"><h1>勇者が<br>寝たあとで</h1>' +
       '<p>電源を切ったあとのRPGで、NPCと魔王軍が勇者を奪い合う。</p>' +
       '<div class="lineup">' + ['mina', 'rico', 'lulu', 'hero', 'dogma', 'mimic', 'velg']
         .map((id) => pieceImg(id, id === 'hero' ? '勇者' : R.CHARS[id].name)).join('') + '</div>' +
-      button('new', '2人で対戦する', { cls: 'big main' }) +
-      '<p class="note">いまは1台の端末を交互に使います。キャラは固定です。<br>NPC側：ミナ・リコ・ルル／魔王軍：ドグマ・ミミック・ヴェルグ</p>' +
+      '<h2>1人で遊ぶ（相手はCPU）</h2>' + solo('npc', 'ミナ・リコ・ルル。勇者を扉まで届ける') +
+      solo('demon', 'ドグマ・ミミック・ヴェルグ。勇者のHPを0にする') +
+      '<h2>2人で遊ぶ</h2>' + button('new', '2人で対戦する<small>1台の端末を交互に使います</small>', { cls: 'big main' }) +
+      '<p class="note">キャラは固定です。</p>' +
       '<p class="version">ver ' + CONFIG.VERSION + '</p></section>',
-    onAct: () => {
+    onAct: (act, data) => {
       match = createMatch();
-      handoff('demon', '開始前の準備をします。', () => show(setupScreen('demon')));
+      if (act === 'solo') {
+        cpu = createCpu(other(data.role));
+        submitSetup(match, cpu.role, cpu.setup());
+        show(setupScreen(data.role));
+      } else {
+        cpu = null;
+        handoff('demon', '開始前の準備をします。', () => show(setupScreen('demon')));
+      }
+      return false;
     }
   };
 }
@@ -80,14 +101,14 @@ function setupScreen(role) {
       const board = viewFor({ ...base, chars: mine, traps: draft.traps, phase: 'play', turn: 1 }, role);
       board.sense = {};
       let html = '<h2 class="side ' + role + '">' + R.SIDE_NAME[role] + 'の準備</h2>';
-      html += '<div class="board">' + boardHtml(board, { marks, selected }) + '</div>';
+      html += '<div class="board time-night">' + boardHtml(board, { marks, selected, time: 'night' }) + '</div>';
       html += '<p class="hint">' + (role === 'demon' ? '罠を選んでマスをタップ（もう一度で取り消し）。キャラは8〜10段目で動かせます。'
         : 'キャラを選んで、1〜3段目の緑のマスをタップすると移動できます。このままでも始められます。') + '</p>';
       if (notice) html += '<p class="hint warn">' + notice + '</p>';
       if (role === 'demon') {
         html += '<p><b>罠ポイント ' + R.trapCost(draft) + ' / ' + R.TRAP_POINTS + '</b></p><div class="actions">';
         for (const t of ['hole', 'encounter', 'talk', 'dummy']) {
-          html += button('tool', R.TRAPS[t].name + '<small>' + R.TRAPS[t].cost + 'ポイント</small>', { data: { tool: t }, cls: tool === t ? 'on' : '' });
+          html += button('tool', icon(t) + R.TRAPS[t].name + '<small>' + R.TRAPS[t].cost + 'ポイント</small>', { data: { tool: t }, cls: tool === t ? 'on' : '' });
         }
         html += button('random', 'おまかせ') + button('clear', '全部消す') + '</div>';
       }
@@ -115,8 +136,8 @@ function setupScreen(role) {
         const traps = Object.entries(draft.traps).map(([k, type]) => ({ pos: R.parseKey(k), type }));
         const result = submitSetup(match, role, { positions, traps });
         if (!result.ok) notice = result.error;
+        else if (result.started) { nextTurn(); return false; }
         else if (role === 'demon') { handoff('npc', 'キャラの位置を決めます。', () => show(setupScreen('npc'))); return false; }
-        else { planTurn('npc'); return false; }
       }
       return true;
     }
@@ -124,14 +145,25 @@ function setupScreen(role) {
 }
 
 // ---- 作戦 ----
+// 次のターンを始める。1 人のときは自分の作戦へ、2 人のときは NPC 側から
+const nextTurn = () => planTurn(cpu ? other(cpu.role) : 'npc');
+
+// CPU の作戦を先に送っておく。考える材料は CPU 側の view だけで、自分の作戦はまだ存在しない
+function submitCpuPlan() {
+  if (match.plans[cpu.role]) return;
+  const result = submitPlan(match, cpu.role, cpu.plan(getView(match, cpu.role)));
+  if (!result.ok) submitPlan(match, cpu.role, []);
+}
+
 function planTurn(role) {
-  handoff(role, match.state.turn + 'ターン目の作戦を立てます。', () => {
+  const open = () => {
     const view = getView(match, role);
     const planner = createPlanner(view, role);
     let confirming = false;
     show({
       render: () => header(view) + '<h2 class="side ' + role + '">' + R.SIDE_NAME[role] + 'の作戦</h2>' + planner.html(),
       onCell: (p) => { confirming = false; planner.onCell(p); },
+      afterCell: () => walkPieces($('.board'), planner.takeWalks()),
       onAct(act, data) {
         if (act !== 'submit') { confirming = false; planner.onAct(act, data); return true; }
         // 決めていないものがあるときは、もう一度押すと決定する
@@ -147,7 +179,11 @@ function planTurn(role) {
         return false;
       }
     });
-  });
+  };
+  if (cpu) {
+    submitCpuPlan();
+    open();
+  } else handoff(role, match.state.turn + 'ターン目の作戦を立てます。', open);
 }
 
 // 少し間を置いて、出来事を 1 つずつ自動で進める。最後で止まり、次へ進むのはボタンを押してから。
@@ -166,12 +202,16 @@ function playbackScreen(frames) {
   const schedule = () => {
     stop();
     if (paused || last()) return;
+    // 夜明けと日暮れは長めに見せる
+    const wait = frames[index].time === 'dawn' ? CONFIG.PLAYBACK_SKY_MS
+      : index === 0 ? CONFIG.PLAYBACK_FIRST_MS : cutinOf(frames[index]) ? CONFIG.PLAYBACK_CUTIN_MS : CONFIG.PLAYBACK_STEP_MS;
     timer = setTimeout(() => {
       index++;
       render();
+      walkPieces($('.board'), frames[index].walks);
       scrollLog();
       schedule();
-    }, index === 0 ? CONFIG.PLAYBACK_FIRST_MS : cutinOf(frames[index]) ? CONFIG.PLAYBACK_CUTIN_MS : CONFIG.PLAYBACK_STEP_MS);
+    }, wait);
   };
   // 記録は、いちばん新しい行が見えるようにする
   const scrollLog = () => {
@@ -180,17 +220,18 @@ function playbackScreen(frames) {
   };
 
   return {
+    time: () => frames[index].time,
     render() {
       const frame = frames[index];
       let html = header(frame.view);
-      html += '<div class="stage"><div class="board">' + boardHtml(frame.view, { flash: frame.cells }) + '</div>';
+      html += '<div class="stage"><div class="board time-' + frame.time + '">' + boardHtml(frame.view, { flash: frame.cells, time: frame.time }) + '</div>';
       // 能力の絵は盤に重ねて出し、少したつと消える
       if (cutinOf(frame)) {
         html += '<figure class="cutin ' + R.CHARS[frame.cutin].side + '"><img src="' + cutinOf(frame) + '" alt="">' +
           '<figcaption>' + R.CHARS[frame.cutin].name + '</figcaption></figure>';
       }
       html += '</div>';
-      html += '<p class="event" aria-live="polite">' + (index === 0 ? '2人の作戦がそろいました。一緒に画面を見てください。' : frame.text) + '</p>';
+      html += '<p class="event" aria-live="polite">' + (index > 0 ? frame.text : cpu ? 'CPUの作戦とそろいました。夜の行動を始めます。' : '2人の作戦がそろいました。一緒に画面を見てください。') + '</p>';
       if (last()) {
         html += button('after', match.state.phase === 'end' ? '決着！' : '次のターンへ', { cls: 'big main' });
       } else {
@@ -209,7 +250,7 @@ function playbackScreen(frames) {
         index = frames.length - 1;
         stop();
       } else if (match.state.phase === 'end') { show(endScreen()); return false; }
-      else { planTurn('npc'); return false; }
+      else { nextTurn(); return false; }
       render();
       scrollLog();
       return false;
@@ -220,18 +261,21 @@ function playbackScreen(frames) {
 // ---- 決着と答え合わせ ----
 function endScreen() {
   const view = getView(match, 'public');
+  const outcome = !cpu || view.winner === 'draw' ? '' : view.winner === cpu.role ? '（あなたの負け）' : '（あなたの勝ち）';
   const title = view.winner === 'draw' ? '引き分け' : R.SIDE_NAME[view.winner] + 'の勝ち';
-  const line = { npc: '朝、勇者はアイテムを見つけて「お、ラッキー」。', demon: '勇者はまた全滅した。でも、すぐコンティニューしてくる。', draw: '夜が明けた。決着は、また今度。' }[view.winner];
+  const line = { npc: '朝、勇者はアイテムを見つけて「お、ラッキー」。', demon: '勇者はまた全滅した。でも、すぐコンティニューしてくる。', draw: '決着は、また今度。' }[view.winner];
   // 伏せられた罠を、置かれたマスごとにまとめる。数字は伏せたターン（0 は開始前）
   const history = new Map();
-  for (const t of view.trapHistory) history.set(t.k, (history.get(t.k) || '') + R.TRAPS[t.type].mark + t.turn);
+  for (const t of view.trapHistory) history.set(t.k, [...(history.get(t.k) || []), t]);
   return {
-    render: () => '<section class="end"><h2>' + title + '</h2><p>' + line + '</p><h3>答え合わせ</h3>' +
-      '<p class="note">伏せられた罠の全部です。文字の右の数字は伏せたターン（0は開始前）。</p>' +
+    // 決着は、朝を迎えた画面で見せる
+    time: () => 'day',
+    render: () => '<section class="end"><h2>' + title + (outcome ? '<small>' + outcome + '</small>' : '') + '</h2><p>' + line + '</p><h3>答え合わせ</h3>' +
+      '<p class="note">伏せられた罠の全部です。絵の右の数字は伏せたターン（0は開始前）。</p>' +
       '<div class="board">' + boardHtml({ ...view, traps: {}, snares: [] }, { history }) + '</div>' +
       '<details><summary>できごとの記録</summary><ol class="log">' + view.log.map((e) => '<li>[' + e.turn + '] ' + e.text + '</li>').join('') + '</ol></details>' +
       button('title', 'タイトルへ', { cls: 'big main' }) + '</section>',
-    onAct: () => { match = null; show(titleScreen()); return false; }
+    onAct: () => { match = null; cpu = null; show(titleScreen()); return false; }
   };
 }
 
@@ -244,6 +288,7 @@ root.addEventListener('click', (e) => {
     const p = { x: Number(target.dataset.x), y: Number(target.dataset.y) };
     current.onCell(p);
     render();
+    if (current.afterCell) current.afterCell();
   } else if (target.dataset.act) {
     // 画面を切り替えたときは、描き直さない
     if (current.onAct(target.dataset.act, target.dataset) !== false && screen === current) render();

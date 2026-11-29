@@ -72,12 +72,26 @@ export function submitPlan(match, role, ops, random = Math.random) {
   if (!ROLES.every((r) => match.plans[r])) return { ok: true, resolved: false };
 
   const before = Object.keys(state.traps);
-  const frames = [{ turn: state.turn, text: state.turn + 'ターン目の行動を開始', cells: [], view: viewFor(state, 'public') }];
+  // time は画面の時間帯。両陣営が動くのは夜、勇者が動くのは昼
+  const turn = state.turn;
+  const frames = [{ turn, time: 'night', text: turn + 'ターン目の夜。勇者はテントで眠っている', cells: [], view: viewFor(state, 'public') }];
+  // 盤を変えずに、時間帯だけが移る場面
+  const sky = (time, text, view) => frames.push({ turn, time, text, cells: [], view });
+  let dawned = false;
   const events = R.resolve(state, match.plans, random, (event, now) => {
-    frames.push({ turn: event.turn, text: event.text, cells: event.cells, cutin: event.cutin, view: viewFor(now, 'public') });
+    if (event.day && !dawned) {
+      dawned = true;
+      sky('dawn', '白々と夜が明ける。NPCたちは岩の張りぼてに隠れ、勇者が目を覚ました', frames[frames.length - 1].view);
+    }
+    frames.push({
+      turn: event.turn, time: event.day ? 'day' : 'night', text: event.text, cells: event.cells, cutin: event.cutin,
+      walks: event.walks, view: viewFor(now, 'public')
+    });
   });
   // 解決のあとの盤（物が消えた状態など）も見せる
-  frames[frames.length - 1].view = viewFor(state, 'public');
+  const final = viewFor(state, 'public');
+  frames[frames.length - 1].view = final;
+  if (!state.winner) sky('dusk', '日が暮れた。勇者はテントを張って、眠りについた', final);
   for (const [k, type] of Object.entries(state.traps)) {
     if (!before.includes(k)) match.trapHistory.push({ k, type, turn: frames[0].turn });
   }

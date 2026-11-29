@@ -2,6 +2,7 @@
 import assert from 'node:assert';
 import * as R from '../../game/js/core/rules.js';
 import { createMatch, submitSetup, submitPlan, getView } from '../../game/js/core/match.js';
+import { createCpu } from '../../game/js/core/cpu.js';
 
 const at = (name) => ({ x: R.COLS.indexOf(name[0]), y: Number(name.slice(1)) - 1 });
 const NPC_POS = { mina: at('C3'), rico: at('D3'), lulu: at('G3') };
@@ -93,6 +94,7 @@ test('作戦がそろうと解決し、演出用の盤にも伏せた情報は�
   // 移動は、文ではなく光らせるマス（元と先）で場所を伝える
   const moved = m.frames.find((f) => f.text === 'ミナ が移動した');
   assert.deepStrictEqual(moved.cells, [at('C3'), at('B3')]);
+  assert.deepStrictEqual(moved.walks, [{ id: 'mina', path: [at('C3'), at('B3')] }]);
   for (const f of m.frames) {
     assert.deepStrictEqual(f.view.traps, {});
     assert.deepStrictEqual(f.view.snares, []);
@@ -237,6 +239,140 @@ test('でたらめな作戦で300試合しても、必ず決着し、隠し情�
         assert.ok(m.frames.every((f) => !f.view.snares.length && Object.keys(f.view.traps).every((k) => f.view.revealed.includes(k))));
       }
     }
+  }
+});
+
+test('2マス歩くと、通ったマスが順に渡る。勇者の移動も歩きになり、その時点の盤は移動後', () => {
+  const m = started();
+  m.state.traps = {};
+  submitPlan(m, 'npc', [{ type: 'move', id: 'rico', path: [at('D4'), at('C4')] }]);
+  submitPlan(m, 'demon', [], () => 0);
+  assert.deepStrictEqual(m.frames.find((f) => f.walks?.[0].id === 'rico').walks[0].path, [at('D3'), at('D4'), at('C4')]);
+  for (const f of m.frames.slice(0, -1)) {
+    for (const { id, path } of f.walks || []) {
+      const piece = id === 'hero' ? f.view.hero : f.view.chars.find((c) => c.id === id);
+      assert.deepStrictEqual(piece.pos, path.at(-1));
+      for (let i = 1; i < path.length; i++) assert.strictEqual(R.dist(path[i - 1], path[i]), 1);
+    }
+  }
+  assert.ok(m.frames.some((f) => f.walks?.[0].id === 'hero'));
+});
+
+// キャラを端に寄せて、勇者だけを歩かせる。通ったマスを順に返す
+function heroRoute(setup) {
+  const s = R.newGame();
+  s.chars.forEach((c, i) => { c.pos = { x: i < 3 ? 0 : 9, y: 2 + i }; });
+  s.phase = 'play';
+  setup(s);
+  const route = [];
+  while (!s.winner) {
+    R.resolve(s, {}, () => 0);
+    route.push(R.label(s.hero.pos));
+  }
+  return route;
+}
+const buildWalls = (s, names) => names.forEach((n) => s.walls.push({ k: R.key(at(n)), owner: 'demon' }));
+
+test('勇者は袋小路に入らず、壁をよけた最短の道を進む', () => {
+  const route = heroRoute((s) => buildWalls(s, ['D4', 'D5', 'D6', 'E6', 'F6', 'F5', 'F4']));
+  assert.strictEqual(route.length, 13, route.join(' '));
+  assert.ok(!route.includes('E4'), route.join(' '));
+});
+
+test('目標は歩く道のりで選ぶ。壁の向こうの宝箱は、直線で近くても、遠いうちは目指さない', () => {
+  const s = R.newGame();
+  s.phase = 'play';
+  buildWalls(s, ['C4', 'D4', 'E4', 'F4', 'G4']);
+  s.items[R.key(at('E5'))] = 'chest';
+  s.hero.pos = at('E3');
+  assert.strictEqual(R.heroIntent(s).target.name, '扉');
+  s.hero.pos = at('H5');
+  assert.strictEqual(R.heroIntent(s).target.name, '宝箱');
+});
+
+test('経路は動く直前の盤で決める。同じターンに作られた壁もよける', () => {
+  const m = started();
+  m.state.traps = {};
+  m.state.hero.pos = at('E3');
+  m.state.hero.path = [at('E1'), at('E2'), at('E3')];
+  m.state.hero.visited = m.state.hero.path.map(R.key);
+  R.charById(m.state, 'dogma').pos = at('D4');
+  assert.strictEqual(R.label(R.heroIntent(m.state).to), 'E4');
+  assert.ok(submitPlan(m, 'npc', []).ok);
+  assert.ok(submitPlan(m, 'demon', [{ type: 'ability', action: { actor: 'dogma', kind: 'wall', cell: at('E4') } }]).ok);
+  assert.strictEqual(R.label(m.state.hero.pos), 'F3');
+});
+
+test('キャラが1体ふさぐだけなら横へよける。大回りになるなら待って押し通る', () => {
+  const near = R.newGame();
+  near.phase = 'play';
+  R.charById(near, 'mina').pos = at('E2');
+  assert.strictEqual(R.heroIntent(near).type, 'step');
+  const far = R.newGame();
+  far.phase = 'play';
+  far.chars.forEach((c, i) => { c.pos = { x: i < 3 ? 0 : 9, y: 2 + i }; });
+  buildWalls(far, ['B3', 'C3', 'D3', 'F3', 'G3', 'H3', 'I3', 'D2', 'F2']);
+  R.charById(far, 'mina').pos = at('E3');
+  R.resolve(far, {}, () => 0);
+  assert.strictEqual(R.label(far.hero.pos), 'E2');
+  R.resolve(far, {}, () => 0);
+  assert.strictEqual(R.label(far.hero.pos), 'E2', '1回目は待つ');
+  R.resolve(far, {}, () => 0);
+  assert.strictEqual(R.label(far.hero.pos), 'E3', '2回目は入れ替わる');
+  assert.strictEqual(R.label(R.charById(far, 'mina').pos), 'E2');
+});
+
+test('結果の再生は、夜の行動 → 夜明け → 昼の勇者 → 日暮れの順になる。決着したターンは日暮れがない', () => {
+  const m = started();
+  m.state.traps = {};
+  submitPlan(m, 'npc', [{ type: 'move', id: 'mina', path: [at('B3')] }]);
+  submitPlan(m, 'demon', [], () => 0);
+  const times = m.frames.map((f) => f.time).join(',');
+  assert.match(times, /^night(,night)*,dawn(,day)+,dusk$/, times);
+  const dawn = m.frames.findIndex((f) => f.time === 'dawn');
+  assert.deepStrictEqual(m.frames[dawn].view, m.frames[dawn - 1].view, '夜明けの場面では盤が変わらない');
+  assert.ok(m.frames.slice(0, dawn).every((f) => f.walks?.[0].id !== 'hero'), '夜に勇者が動いた');
+  m.state.hero.pos = at('E9');
+  m.state.hero.path = [at('E9')];
+  submitPlan(m, 'npc', []);
+  submitPlan(m, 'demon', [], () => 0);
+  assert.strictEqual(m.state.winner, 'npc');
+  assert.strictEqual(m.frames.at(-1).time, 'day');
+});
+
+const seeded = (seed) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+
+test('CPUの準備は、どちらの陣営でもそのまま受け付けられる', () => {
+  const random = seeded(3);
+  for (let n = 0; n < 100; n++) {
+    const m = createMatch();
+    for (const role of ['demon', 'npc']) {
+      const setup = createCpu(role, random).setup();
+      const result = submitSetup(m, role, setup);
+      assert.ok(result.ok, result.error);
+      if (role === 'demon') assert.strictEqual(R.trapCost({ traps: m.setups.demon?.traps ?? m.state.traps }), R.TRAP_POINTS);
+    }
+    assert.strictEqual(m.state.phase, 'play');
+  }
+});
+
+test('CPU同士で対戦すると、作戦はすべて受け付けられて決着する', () => {
+  const random = seeded(5);
+  for (let n = 0; n < 2; n++) {
+    const m = createMatch();
+    const cpus = { npc: createCpu('npc', random), demon: createCpu('demon', random) };
+    for (const role of ['demon', 'npc']) assert.ok(submitSetup(m, role, cpus[role].setup()).ok);
+    while (m.state.phase === 'play') {
+      for (const role of ['npc', 'demon']) {
+        const view = getView(m, role);
+        const before = JSON.stringify(view);
+        const ops = cpus[role].plan(view);
+        assert.strictEqual(JSON.stringify(view), before, 'CPUが受け取った盤を書き換えた');
+        const result = submitPlan(m, role, ops, random);
+        assert.ok(result.ok, result.error + ' ' + JSON.stringify(ops));
+      }
+    }
+    assert.ok(m.state.winner);
   }
 });
 

@@ -12,6 +12,8 @@ export function createPlanner(view, role) {
   let mode = null;
   let warpWho = null;
   let notice = '';
+  // 直前のタップで歩いたコマ。画面を描き直したあとに 1 回だけ歩かせる
+  let walks = null;
 
   const team = view.chars.filter((c) => R.CHARS[c.id].side === role);
   const boardAfter = (list) => R.preview(view, role, list);
@@ -77,6 +79,7 @@ export function createPlanner(view, role) {
     const marks = clickable();
     const here = R.charAt(boardAfter(ops), p);
     if (mode === 'move' && has(marks.option, p)) {
+      walks = [{ id: selected, path: [{ ...R.charById(boardAfter(ops), selected).pos }, p] }];
       if (moveIndex(selected) < 0) ops.push({ type: 'move', id: selected, path: [p] });
       else movePath(selected).push(p);
       delete stay[selected];
@@ -174,7 +177,8 @@ export function createPlanner(view, role) {
     if (forecast.route.length) text += '（進路は盤の ' + ROUTE_MARKS.slice(0, forecast.route.length).join('') + '）';
 
     let out = '<p class="forecast"><b>勇者の予報</b> ' + text + '</p>';
-    out += '<div class="board">' + boardHtml(shown, {
+    out += '<div class="board time-night">' + boardHtml(shown, {
+      time: 'night',
       base: view,
       marks: clickable(),
       path: mode === 'move' ? movePath(selected) : [],
@@ -215,6 +219,11 @@ export function createPlanner(view, role) {
     onCell,
     onAct,
     ops: () => ops,
+    takeWalks: () => {
+      const result = walks;
+      walks = null;
+      return result;
+    },
     undecided,
     setNotice: (text) => { notice = text; }
   };
