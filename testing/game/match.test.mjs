@@ -376,4 +376,29 @@ test('CPU同士で対戦すると、作戦はすべて受け付けられて決�
   }
 });
 
+test('勇者はキャラ罠を認識しない。罠があっても経路は変わらず、素通りする', () => {
+  const base = R.newGame();
+  const baseRoute = R.forecast(base, 8).route;
+  assert.ok(baseRoute.length > 0);
+  for (const cell of baseRoute) {
+    const s = R.newGame();
+    s.snares.push(R.key(cell));
+    assert.deepStrictEqual(R.forecast(s, 8).route, baseRoute);
+  }
+  const walk = (withSnare) => {
+    const m = createMatch();
+    submitSetup(m, 'demon', { positions: DEMON_POS, traps: [] });
+    submitSetup(m, 'npc', { positions: { ...NPC_POS, mina: at('D3'), rico: at('C3') } });
+    const heroAt = [];
+    for (let i = 0; i < 4; i++) {
+      const ops = withSnare && i === 0 ? [{ type: 'ability', action: { actor: 'mina', kind: 'snare', cell: at('E3') } }] : [];
+      assert.ok(submitPlan(m, 'npc', ops).ok);
+      submitPlan(m, 'demon', []);
+      heroAt.push(R.key(m.state.hero.pos));
+    }
+    return heroAt;
+  };
+  assert.deepStrictEqual(walk(true), walk(false));
+});
+
 console.log(count + ' 件すべて成功');
