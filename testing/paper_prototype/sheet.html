@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>勇者が寝たあとで 紙の試作ルール</title>
+<style>
+  @page { size: A4 portrait; margin: 8mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Yu Gothic UI", "Meiryo", sans-serif; color: #000; font-size: 8.2pt; line-height: 1.36; }
+  .page { width: 194mm; margin: 0 auto; break-after: page; }
+  .page:last-child { break-after: auto; }
+  @media screen { .page { padding: 8mm 0; border-bottom: 1px dashed #999; } }
+  h1 { font-size: 14pt; border-bottom: 2px solid #000; margin-bottom: 1mm; }
+  h1 small { font-size: 8pt; font-weight: normal; margin-left: 3mm; }
+  h2 { font-size: 9pt; background: #000; color: #fff; padding: 0 1.5mm; margin: 1.4mm 0 .6mm; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; column-gap: 4mm; }
+  ul, ol { padding-left: 4.2mm; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: .5pt solid #000; padding: .2mm 1mm; vertical-align: top; text-align: left; }
+  th { background: #ddd; }
+  .chars td:first-child { white-space: nowrap; font-weight: bold; }
+  .k { font-weight: bold; }
+  /* 盤 */
+  .board { border-collapse: collapse; width: auto; margin: 0 auto; table-layout: fixed; }
+  .board td, .board th { text-align: center; vertical-align: middle; padding: 0; }
+  .board th { border: 0; background: none; width: 6mm; height: 6mm; }
+  .big td { width: 17mm; height: 17mm; }
+  .mini td { width: 8.6mm; height: 8.6mm; font-size: 6.5pt; }
+  .mini th { width: 4mm; height: 4mm; font-size: 7pt; }
+  td.gate { background: #bbb; font-weight: bold; }
+  td.keep { background: repeating-linear-gradient(45deg, #fff 0 1.4mm, #ddd 1.4mm 2mm); }
+  td.nt { background: #eee; }
+  .pieces { display: flex; flex-wrap: wrap; margin-top: 1mm; }
+  .pc { width: 15mm; height: 15mm; border: .5pt dashed #000; margin: 0 -.5pt -.5pt 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; line-height: 1.2; text-align: center; }
+  .pc span { font-size: 6.5pt; font-weight: normal; }
+  .track td { text-align: center; height: 6mm; }
+  .write td { height: 6.2mm; }
+</style>
+</head>
+<body>
+
+<!-- 1 枚目：ルール -->
+<section class="page">
+<h1>『勇者が寝たあとで』紙の試作ルール<small>2人用（NPC側 vs 魔王軍）／約10分／◆＝仕様にないため補った仮ルール</small></h1>
+
+<div class="cols">
+<div>
+<h2>勝ち負け・用意するもの</h2>
+<ul>
+<li><b>NPCの勝ち</b>：勇者が扉(E10)に入る。<b>魔王軍の勝ち</b>：勇者のHPが0になる。</li>
+<li>勇者はHP100（最大100）。どちらも操作できない。1戦で完結。</li>
+<li>2枚目の盤とコマ、3枚目の記録シート、鉛筆、サイコロ1個。</li>
+</ul>
+<h2>準備</h2>
+<ol>
+<li>◆各自、6人から3人を紙に書き、同時に見せる。</li>
+<li>魔王軍は<b>罠ポイント12</b>以内で、秘密の地図に罠を書く（同じ種類は何個でも、1マスに1個）。入口から2マス以内（盤の薄い灰色）と扉には置けない。</li>
+<li>◆キャラの初期位置を各自書き、同時に置く。NPCは1〜3段目、魔王軍は8〜10段目。置いただけでは罠は発動しない。勇者は入口(E1)。</li>
+<li>◆魔王軍は「！」の数を伝える（下の「！の気配」）。</li>
+</ol>
+<h2>1ターンの流れ</h2>
+<ol>
+<li><b>作戦</b>：両者が記録シートに、3体の移動先と、能力を使う1体（なしも可）を書く。◆能力は<b>応援／妨害か干渉のどちらか1つ</b>。相手はキャラ名、マスは座標で指定。</li>
+<li><b>公開</b>：同時に見せる。伏せる罠のマスだけは見せない。</li>
+<li><b>移動 → 干渉 → 妨害 → 応援</b>の順に解決（◆妨害が先）。</li>
+<li><b>勇者</b>が1マス進み、罠・アイテムを解決する。通ったマスに印を付ける。</li>
+<li><b>眠気</b>：<b>13ターン目から</b>、勇者のHPが10減る。</li>
+<li>壁の期限を確認し、「！」の数を伝え直す。</li>
+</ol>
+<h2>移動と配置</h2>
+<ul>
+<li>上下左右に、移動の数までのマス（0も可）。キャラ・壁・勇者・アイテムのマスは通れない。</li>
+<li>◆1歩ずつ同時に進める。同じマスを取り合う、入れ替わる、ふさがっている場合は、そこで手前に止まる。</li>
+<li>◆キャラと壁は、入口・扉と、その隣（斜線の6マス）に入れない。</li>
+<li>「隣」は上下左右の1マス。距離は縦横の歩数で数える。</li>
+<li>◆勇者が通ったマスには、物も罠も置けない。キャラ・壁・勇者・物のあるマスに物は置けず、罠はキャラ・壁・勇者・罠のあるマスに置けない（物の下は可）。</li>
+<li>◆置けない、届かないなど、成立しない能力は不発（回数は減る）。同じマスに両軍の物が来たら両方不発。</li>
+</ul>
+<h2>「！」の気配（NPCに見える罠の情報）</h2>
+<ul>
+<li>◆NPCの各キャラについて、<b>そのマスと距離2以内にある罠の合計数</b>を魔王軍が正直に伝える。場所は言わない。ダミーも数える。</li>
+</ul>
+</div>
+
+<div>
+<h2>勇者の動き（毎ターン1マス・上から順に判断）</h2>
+<ol>
+<li><b>目標</b>：距離5以内の光るもの（弁当・宝箱（本物も偽物も）・セーブの光・扉）で一番近いもの。なければ扉。◆通ったマスの物は無視。距離は壁などを無視して数える。</li>
+<li>同じ距離なら、HP50以下は弁当・セーブの光、51以上は宝箱を優先 → 扉に近い方 → 上・右・左・下の順（上＝扉の側）。</li>
+<li><b>1歩</b>：まだ通っていない、入れる隣のうち、◆目標に一番近くなるマスへ（同じなら扉に近い方 → 上右左下）。</li>
+<li>キャラと壁のマスは入れない。未通過の行き先がなければ、来た道を1マス戻る。戻れもしなければ待つ。</li>
+<li>◆<b>囲み防止</b>：キャラや壁のせいで2ターン続けて動けないときは、2回目に上右左下の順で隣のキャラと場所を入れ替える（壁なら壊して進む）。入れ替わったキャラは斜線のマスに移ってもよい。</li>
+<li>伏せた罠は気にせず踏む。踏んだ罠は公開して消す。物は着いたら使って消す。◆同じマスに両方あれば、罠が先。</li>
+</ol>
+<h2>罠（踏むと消える）</h2>
+<table>
+<tr><th>記号・罠</th><th>点</th><th>勇者が踏むと</th></tr>
+<tr><td>バ：バグ穴</td><td>4</td><td>40ダメージ</td></tr>
+<tr><td>エ：エンカウント</td><td>2</td><td>20ダメージ</td></tr>
+<tr><td>会：強制会話</td><td>2</td><td>次のターン動かない</td></tr>
+<tr><td>ダ：床の模様（ダミー）</td><td>1</td><td>何も起きない</td></tr>
+<tr><td>呪：呪い（能力のみ）</td><td>－</td><td>10ダメージ。次のターンは、本来進む向きの逆へ（◆入れなければ待つ）</td></tr>
+</table>
+<p>NPCのキャラが踏んでも発動して消え、そのマスで止まる。ダメージはなく、次のターン<b>休み</b>（◆ダミーは消えるだけ）。魔王軍は踏んでも何も起きない。</p>
+<h2>回復と、そのほか</h2>
+<ul>
+<li>弁当+30／本物の宝箱+10／セーブの光+20。偽の宝箱は30ダメージ。◆宝箱の本物・偽物は、両者に見える。</li>
+</ul>
+<h2>干渉（回数無制限・移動後に隣の敵へ）</h2>
+<ul>
+<li>属性：<b>力 → 技 → 魔 → 力</b>（矢印の先に勝つ）。</li>
+<li>勝つ側から：成功／同じ属性：相殺／負ける側から：跳ね返され、仕掛けた側が次のターン休み。</li>
+<li>◆リコとミミックの「物を消す」干渉は、隣の物が対象で、属性に関係なく成功。</li>
+<li>◆<b>足止め</b>＝次のターン移動できない（能力は使える）。<b>休み・行動不能</b>＝次のターン移動も能力も不可。</li>
+<li>◆両者の干渉は同時に解決する。吹っ飛ばし・押し出しは仕掛けた側から遠ざかる向きで、障害物の手前で止まる。途中の罠は踏んで止まる（NPCのみ）。</li>
+</ul>
+</div>
+</div>
+
+<h2>キャラクター（応援・妨害の（ ）は使える回数。移動の数は1ターンに進めるマス数）</h2>
+<table class="chars">
+<tr><th>NPC側</th><th>属・移</th><th>応援</th><th>干渉</th></tr>
+<tr><td>ミナ</td><td>力・1</td><td>隣に弁当を置く（3）</td><td>敵を2マス押し出す</td></tr>
+<tr><td>ぷる</td><td>力・1</td><td>隣のマスへ飛び込み、罠があれば消す（3）。常時：移動で罠を踏んでも休まない</td><td>敵を足止め</td></tr>
+<tr><td>パカ</td><td>技・2</td><td>隣に本物の宝箱を置く（3）</td><td>敵の次の設置能力を1回無効（◆使うまで残る）</td></tr>
+<tr><td>リコ</td><td>技・2</td><td>隣の1マスを調べ、罠があれば解除（4）。魔王軍は何があったか答える</td><td>隣の偽の宝箱か壁を消す</td></tr>
+<tr><td>ヨミ</td><td>魔・1</td><td>距離3以内の1マスを透視（3）。魔王軍は正直に答える</td><td>敵を混乱：次の移動はサイコロで1歩（◆1上 2右 3下 4左 5・6止まる）</td></tr>
+<tr><td>ルル</td><td>魔・1</td><td>隣にセーブの光を置く（2）。HPが0になったら1回だけHP50で復活（◆自動。能力の1回に数えない）</td><td>敵を足止め</td></tr>
+<tr><th>魔王軍</th><th>属・移</th><th>妨害</th><th>干渉</th></tr>
+<tr><td>ドグマ</td><td>力・1</td><td>隣にバグ穴を伏せる（2）</td><td>NPCを3マス吹っ飛ばす</td></tr>
+<tr><td>イシ</td><td>力・1</td><td>隣に壁（3）。◆置いたターンから3回目のターンの終わりに崩れる。扉への道は完全にふさげない</td><td>敵を足止め。◆受けた干渉を試合中1回だけ自動で無効</td></tr>
+<tr><td>ミミック</td><td>技・2</td><td>隣に偽の宝箱を置く（2）</td><td>隣のNPCのアイテムを消す</td></tr>
+<tr><td>ゴブ</td><td>技・2</td><td>隣に強制会話を伏せる（3）</td><td>NPCの次の「！」を+1して伝える</td></tr>
+<tr><td>ヴェルグ</td><td>魔・1</td><td>隣に呪いを伏せる（2）</td><td>NPCを行動不能</td></tr>
+<tr><td>ネネ</td><td>魔・1</td><td>◆隣の2マスにダミーを1つずつ伏せる（3）</td><td>敵を行動不能（カエル）</td></tr>
+</table>
+<p style="margin-top:1mm"><b>終わったら</b>：秘密の地図を公開して、「あそこを読まれていたのか」を2人で振り返る。</p>
+</section>
+
+<!-- 2 枚目：盤とコマ -->
+<section class="page">
+<h1>盤とコマ<small>点線で切り取る</small></h1>
+<table class="board big" id="big"></table>
+<p style="text-align:center">灰色の濃いマス＝入口(E1)・扉(E10)／斜線＝キャラと壁は入れない／薄い灰色＝開始前の罠は置けない</p>
+<div class="pieces" id="pieces"></div>
+</section>
+
+<!-- 3 枚目：記録シート -->
+<section class="page">
+<h1>記録シート<small>2部印刷して1人1部。秘密の地図は魔王軍だけが使い、相手に見せない</small></h1>
+<h2>魔王軍の秘密の地図（バ・エ・会・ダ・呪。消えた罠は×）</h2>
+<table class="board mini" id="mini"></table>
+<p>開始前の罠ポイント 12 ＝ バ4×＿ ＋ エ2×＿ ＋ 会2×＿ ＋ ダ1×＿</p>
+<h2>勇者のHP（消しながら使う）</h2>
+<table class="track"><tr id="hp"></tr></table>
+<h2>作戦メモ（伏せる罠のマスは右の欄に書き、公開のときはそこを折るか手で隠す）</h2>
+<table class="write" id="plan"></table>
+<h2>試遊の記録</h2>
+<table class="write">
+<tr><th style="width:35%">使った3人</th><td>NPC：　　　　　　　　　　　　　魔王軍：</td></tr>
+<tr><th>勝者／ターン数／最後のHP</th><td></td></tr>
+<tr><th>踏まれた罠・使った回復</th><td></td></tr>
+<tr><th>「してやったり」と感じた場面</th><td></td></tr>
+<tr><th>迷った・つまらなかったルール</th><td></td></tr>
+</table>
+</section>
+
+<script>
+const COLS = 'ABCDEFGHIJ';
+function board(id, marks) {
+  let html = '';
+  for (let r = 10; r >= 1; r--) {
+    html += '<tr><th>' + r + '</th>';
+    for (let c = 0; c < 10; c++) {
+      let cls = '', text = '';
+      const toGate = Math.abs(c - 4) + (r - 1);
+      const toDoor = Math.abs(c - 4) + (10 - r);
+      if (toGate === 0) { cls = 'gate'; text = '入口'; }
+      else if (toDoor === 0) { cls = 'gate'; text = '扉'; }
+      else if (marks && (toGate === 1 || toDoor === 1)) cls = 'keep';
+      else if (toGate <= 2) cls = 'nt';
+      html += '<td class="' + cls + '">' + text + '</td>';
+    }
+    html += '</tr>';
+  }
+  html += '<tr><th></th>' + [...COLS].map(x => '<th>' + x + '</th>').join('') + '</tr>';
+  const el = document.getElementById(id);
+  el.innerHTML = html;
+}
+board('big', true);
+board('mini', true);
+
+const pieces = [
+  ['勇者', '', 1],
+  ['ミナ', '力・NPC', 1], ['ぷる', '力・NPC', 1], ['パカ', '技・NPC', 1], ['リコ', '技・NPC', 1], ['ヨミ', '魔・NPC', 1], ['ルル', '魔・NPC', 1],
+  ['ドグマ', '力・魔王軍', 1], ['イシ', '力・魔王軍', 1], ['ミミック', '技・魔王軍', 1], ['ゴブ', '技・魔王軍', 1], ['ヴェルグ', '魔・魔王軍', 1], ['ネネ', '魔・魔王軍', 1],
+  ['弁当', '+30', 3], ['宝箱', '本物 +10', 3], ['宝箱', '偽物 -30', 2], ['セーブ', '+20', 2], ['壁', '残り 3・2・1', 3]
+];
+document.getElementById('pieces').innerHTML = pieces.map(([n, s, k]) =>
+  ('<div class="pc">' + n + '<span>' + s + '</span></div>').repeat(k)).join('');
+
+document.getElementById('hp').innerHTML =
+  Array.from({ length: 11 }, (_, i) => '<td>' + (100 - i * 10) + '</td>').join('');
+
+let plan = '<tr><th style="width:8%">T</th><th>移動先①</th><th>移動先②</th><th>移動先③</th><th style="width:26%">能力（だれが・何を・相手/マス）</th><th style="width:16%">伏せるマス</th></tr>';
+for (let t = 1; t <= 15; t++) plan += '<tr><td>' + t + '</td><td></td><td></td><td></td><td></td><td></td></tr>';
+document.getElementById('plan').innerHTML = plan;
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>勇者が寝たあとで 簡易試作</title>
+<link rel="stylesheet" href="style.css?v=10">
+</head>
+<body>
+<header>
+  <h1>勇者が寝たあとで <small>簡易試作（1人で両陣営を操作）</small></h1>
+  <div id="hp"><div id="hpbar"><div id="hpfill"></div></div><b id="hptext"></b></div>
+  <div id="status"></div>
+  <div id="forecast"></div>
+</header>
+<main>
+  <section id="left">
+    <table id="board"></table>
+    <div class="legend">
+      <h3>凡例</h3>
+      <dl>
+        <dt><span class="trap-s">バ</span></dt><dd>バグ穴：勇者に40ダメージ</dd>
+        <dt><span class="trap-s">エ</span></dt><dd>エンカウント：勇者に20ダメージ</dd>
+        <dt><span class="trap-s">会</span></dt><dd>強制会話：勇者が1ターン止まる</dd>
+        <dt><span class="trap-s">ダ</span></dt><dd>ダミー：何も起きない（「！」には数える）</dd>
+        <dt><span class="trap-s">呪</span></dt><dd>呪い：10ダメージ＋次のターンは逆へ進む</dd>
+        <dt><span class="trap-s found">バ</span></dt><dd>黄色の地：リコが通って見つけた罠（両陣営に見える。罠は残る）</dd>
+        <dt><span class="snare-s">縄</span></dt><dd>キャラ罠（NPC側だけ）：魔王軍が入ると次は休み。魔王軍には見えない</dd>
+        <dt><span class="wall-s">壁</span></dt><dd>壁：誰も通れない（青＝NPC側、赤＝魔王軍が作った）。陣営ごとに5枚まで</dd>
+        <dt><span class="item">弁</span></dt><dd>回復弁当 +30</dd>
+        <dt><span class="item">宝</span></dt><dd>本物の宝箱 +10</dd>
+        <dt><span class="item fake">偽</span></dt><dd>偽の宝箱 -30</dd>
+        <dt><span class="item">光</span></dt><dd>セーブの光 +20</dd>
+        <dt><span class="item fading">弁</span></dt><dd>薄い点線：このターンの終わりに消える（弁当と光は3ターンで消える）</dd>
+        <dt><span class="sense-s">!2</span></dt><dd>そのNPCから2マス以内にある罠の数</dd>
+        <dt><span class="route-s">①</span></dt><dd>勇者の予報の進路。青い点線の枠は目標</dd>
+        <dt><span class="todo-s">未</span></dt><dd>移動をまだ決めていないキャラ</dd>
+        <dt><span class="order inline">1</span></dt><dd>行動の順番（緑＝移動、紫＝能力）。点線の丸は動かす前の位置</dd>
+      </dl>
+      <p>NPC側の罠のダメージは勇者向けで、リコ以外のNPCのキャラが踏むと次のターン休み（ダミーは消えるだけ。強制会話はキャラに効かず残る）。リコは踏んでも発動せず、見つける。青丸＝NPC側／赤丸＝魔王軍／黄＝勇者（数字はHP）／灰＝勇者が通ったマス／斜線＝キャラは入れない。弁当とセーブの光はキャラが通れて、上にいても何も起きない（宝箱は通れない）。ただしミミックは、回復弁当のマスに入ると食べる。</p>
+      <p><b>1ターンの流れ：</b>NPC側の行動（操作順）→ 魔王軍の行動（操作順）→ 勇者の移動 → 勇者の攻撃 → 魔王軍の攻撃。</p>
+      <p><b>攻撃（上下左右の隣）：</b>勇者の隣の魔王軍は、1体が次のターン休み。そのあと魔王軍の隣のNPCは、1体が次のターン休み。勇者に攻撃された魔王軍と、キャラ罠にかかった魔王軍は、NPCを攻撃できない。複数いるときはランダム。キャラ罠にかかると、そのターンの残りの行動もできない。</p>
+    </div>
+  </section>
+  <section id="right">
+    <div id="panel"></div>
+    <h2>できごと <button id="copy" type="button">記録をコピー</button></h2>
+    <ol id="log"></ol>
+  </section>
+</main>
+<script src="rules.js?v=10"></script>
+<script src="ui.js?v=10"></script>
+</body>
+</html>
