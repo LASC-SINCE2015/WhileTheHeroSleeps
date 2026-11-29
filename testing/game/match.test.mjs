@@ -142,7 +142,7 @@ test('ヴェルグに干渉はない', () => {
   assert.ok(!submitPlan(m, 'demon', [{ type: 'ability', action: { actor: 'velg', kind: 'interfere', target: 'mina' } }]).ok);
 });
 
-test('弁当や光は、勇者がいなければ通ったマスにも置ける。勇者は引き返して取る。罠は置けない', () => {
+test('弁当や光は、勇者がいなければ通ったマスにも置ける。勇者は最短で取りに行く。罠は置けない', () => {
   for (const [actor, hp] of [['mina', 30], ['lulu', 20]]) {
     const m = started();
     m.state.traps = {};
