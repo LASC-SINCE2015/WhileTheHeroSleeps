@@ -1,0 +1,99 @@
+// 1 試合の進行。相手の作戦や伏せた情報はここだけが持つ。
+// いまは同じ端末の中で使う。オンライン対戦では、このまま対戦部屋（サーバー）に置く。
+import * as R from './rules.js';
+import { viewFor } from './view.js';
+
+export const ROLES = ['npc', 'demon'];
+
+export function createMatch() {
+  return {
+    state: R.newGame(),
+    setups: { npc: null, demon: null },
+    plans: { npc: null, demon: null },
+    // 試合後の答え合わせに使う、伏せられた罠の一覧
+    trapHistory: [],
+    frames: []
+  };
+}
+
+const fail = (error) => ({ ok: false, error });
+const isCell = (p) => Boolean(p) && Number.isInteger(p.x) && Number.isInteger(p.y) && R.inBoard(p);
+
+// 準備。positions は { キャラ id: マス }。traps は魔王軍だけ [{ pos, type }]
+export function submitSetup(match, role, { positions = {}, traps = [] } = {}) {
+  const { state } = match;
+  if (state.phase !== 'setup' || !ROLES.includes(role)) return fail('いまは準備できません');
+  if (match.setups[role]) return fail('準備は送信済みです');
+
+  const test = R.newGame();
+  test.chars.forEach((c) => { c.pos = { x: -1, y: -1 }; });
+  const mine = test.chars.filter((c) => R.CHARS[c.id].side === role);
+  for (const c of mine) {
+    const p = positions[c.id];
+    if (!isCell(p) || !R.canSetChar(test, c.id, p)) return fail(R.CHARS[c.id].name + ' の位置が正しくありません');
+    c.pos = { x: p.x, y: p.y };
+  }
+  if (role === 'demon') {
+    for (const { pos, type } of traps) {
+      const legal = isCell(pos) && ['hole', 'encounter', 'talk', 'dummy'].includes(type) && !test.traps[R.key(pos)] &&
+        R.toggleSetupTrap(test, pos, type);
+      if (!legal) return fail('罠の置き方が正しくありません');
+    }
+  } else if (traps.length) return fail('罠を置けるのは魔王軍だけです');
+
+  match.setups[role] = { chars: mine.map((c) => ({ id: c.id, pos: c.pos })), traps: test.traps };
+
+  if (ROLES.every((r) => match.setups[r])) {
+    for (const r of ROLES) {
+      for (const { id, pos } of match.setups[r].chars) R.charById(state, id).pos = { ...pos };
+    }
+    state.traps = { ...match.setups.demon.traps };
+    match.trapHistory = Object.entries(state.traps).map(([k, type]) => ({ k, type, turn: 0 }));
+    R.start(state);
+  }
+  return { ok: true, started: state.phase === 'play' };
+}
+
+// 作戦を受け取る。2 人分そろったら解決する。指定できない行動が混じっていたら受け付けない。
+export function submitPlan(match, role, ops, random = Math.random) {
+  const { state } = match;
+  if (state.phase !== 'play' || !ROLES.includes(role)) return fail('いまは作戦を送れません');
+  if (match.plans[role]) return fail('作戦は送信済みです');
+  if (!Array.isArray(ops) || ops.length > 4) return fail('作戦の形が正しくありません');
+
+  let checked;
+  try {
+    checked = R.validateOps(state, role, JSON.parse(JSON.stringify(ops)));
+  } catch (e) {
+    return fail('作戦の形が正しくありません');
+  }
+  if (checked.dropped.length) return fail('指定できない行動があります');
+  match.plans[role] = { ops: checked.ops };
+  if (!ROLES.every((r) => match.plans[r])) return { ok: true, resolved: false };
+
+  const before = Object.keys(state.traps);
+  const frames = [{ turn: state.turn, text: state.turn + 'ターン目の行動を開始', view: viewFor(state, 'public') }];
+  const events = R.resolve(state, match.plans, random, (event, now) => {
+    frames.push({ turn: event.turn, text: event.text, view: viewFor(now, 'public') });
+  });
+  // 解決のあとの盤（物が消えた状態など）も見せる
+  frames[frames.length - 1].view = viewFor(state, 'public');
+  for (const [k, type] of Object.entries(state.traps)) {
+    if (!before.includes(k)) match.trapHistory.push({ k, type, turn: frames[0].turn });
+  }
+  match.frames = frames;
+  match.plans = { npc: null, demon: null };
+  return { ok: true, resolved: true, events };
+}
+
+// その陣営の画面に渡す情報。相手の作戦は、送ったかどうかだけを渡す。
+export function getView(match, role) {
+  const view = viewFor(match.state, role);
+  view.submitted = {
+    npc: Boolean(match.state.phase === 'setup' ? match.setups.npc : match.plans.npc),
+    demon: Boolean(match.state.phase === 'setup' ? match.setups.demon : match.plans.demon)
+  };
+  // 答え合わせは、決着してから
+  if (match.state.phase === 'end') view.trapHistory = match.trapHistory.slice();
+  return view;
+}
