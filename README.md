@@ -27,6 +27,8 @@ python -m http.server 8768 --bind 127.0.0.1 --directory game
 | [design/](design/README.md) | 設計書（どう作るか） |
 | [game/](game/) | ゲーム本体 |
 | [testing/](testing/README.md) | 確認内容（テスト計画）と確認結果 |
+| [assets_src/](assets_src/README.md) | 絵の元ファイルと、生成に使ったプロンプト |
+| [tools/](tools/README.md) | 開発用スクリプト |
 | [.github/workflows/](.github/workflows/pages.yml) | GitHub Pages への公開（GitHub Actions） |
 
 ## ブランチ

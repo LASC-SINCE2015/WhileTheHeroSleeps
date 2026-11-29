@@ -41,7 +41,7 @@ const CHARS = {
   rico: { name: 'リコ', side: 'npc', attr: '技', move: 2,
     // 常時発動。応援はなく、通ったマスの勇者向けの罠が見えるようになる
   support: null, finder: true,
-  passive: '通ったマスの罠が見えるようになる（踏んでも発動しない）',
+  passive: '通ったマスの勇者向けの罠が見えるようになる',
     interfere: { label: '偽の宝箱か敵の壁を消す', type: 'object', targets: ['fake', 'wall'] } },
   lulu: { name: 'ルル', side: 'npc', attr: '魔', move: 1,
     support: { label: 'セーブの光を置く', uses: 2, item: 'save' },
@@ -58,7 +58,8 @@ const CHARS = {
   eats: ['lunch'], passive: '回復弁当のマスを通ると食べる' },
   velg: { name: 'ヴェルグ', side: 'demon', attr: '魔', move: 1,
     support: { label: '呪いを伏せる', uses: 2, trap: 'curse' },
-    interfere: { label: '威圧で行動不能', type: 'attr', effect: 'rest' },
+    // 干渉はない
+  interfere: null,
   warp: { label: '味方をワープ', uses: 1 } }
 };
 const BEATS = { '力': '技', '技': '魔', '魔': '力' };
@@ -174,7 +175,7 @@ function canSetChar(s, id, p) {
 
 function start(s) {
   s.phase = 'play';
-  s.log.push({ turn: 0, text: '試合開始。勇者は入口 ' + label(ENTRANCE) + ' から扉 ' + label(DOOR) + ' を目指す。' });
+  s.log.push({ turn: 0, text: '試合開始。勇者は入口から扉を目指す。' });
   // 初めに立っているマスの罠も見つける
   for (const c of s.chars) if (CHARS[c.id].finder) findTrap(s, c, (text) => s.log.push({ turn: 0, text }));
 }
@@ -234,13 +235,15 @@ function targetCells(s, id, kind, from = charById(s, id).pos) {
   if (kind === 'wall') return CHARS[id].wall ? adjacent.filter((p) => canWall(s, p) && !occupied(s, p, id)) : [];
   if (kind === 'interfere') {
     const spec = CHARS[id].interfere;
+    if (!spec) return [];
     if (spec.type === 'object') return adjacent.filter((p) => removable(s, id, p));
     // 属性の干渉は、相手のいるマスを指定する。魔王軍の番には相手が動いたあとなので、どの相手も選べる
     return s.chars.filter((c) => CHARS[c.id].side !== side && (side === 'demon' || dist(from, c.pos) === 1)).map((c) => c.pos);
   }
   const spec = CHARS[id].support;
   if (!spec) return [];
-  return adjacent.filter((p) => (spec.item === 'fake' || !visited(s, p)) && !same(p, DOOR) && !same(p, s.hero.pos) &&
+  // 物は、勇者がいなければ通ったマスにも置ける。罠は通ったマスに置けない
+  return adjacent.filter((p) => (spec.item || !visited(s, p)) && !same(p, DOOR) && !same(p, s.hero.pos) &&
     !s.items[key(p)] && !wallAt(s, p) && !(spec.trap && s.traps[key(p)]) && !occupied(s, p, id));
 }
 
@@ -257,7 +260,7 @@ function canDo(t, side, op) {
   const a = op.action;
   const cells = targetCells(t, id, a.kind);
   const hits = (p) => Boolean(p) && cells.some((q) => same(p, q));
-  if (a.kind === 'interfere' && CHARS[id].interfere.type === 'attr') {
+  if (a.kind === 'interfere' && CHARS[id].interfere?.type === 'attr') {
     return Boolean(CHARS[a.target]) && hits(charById(t, a.target).pos);
   }
   if (a.kind === 'warp') return c.warp > 0 && Boolean(CHARS[a.target]) && CHARS[a.target].side === side && hits(a.cell);
@@ -310,36 +313,38 @@ function runOp(s, side, op, say, used) {
     return;
   }
   const a = op.action;
+  say.cutin = id;
   if (a.kind === 'interfere') resolveInterference(s, a, say);
   else if (a.kind === 'warp') resolveWarp(s, side, a, say);
   else resolvePlacement(s, side, a, say);
+  say.cutin = null;
 }
 
 function moveChar(s, c, path, say) {
   if (c.rooted) return;
   const name = CHARS[c.id].name;
   const from = { ...c.pos };
-  const arrived = () => { if (!same(from, c.pos)) say(name + ' が ' + label(from) + ' から ' + label(c.pos) + ' へ移動した'); };
+  const arrived = () => { if (!same(from, c.pos)) say(name + ' が移動した', from, c.pos); };
   for (const to of path.slice(0, CHARS[c.id].move)) {
     if (dist(c.pos, to) !== 1) {
       arrived();
-      say(name + ' は位置が変わったので、' + label(to) + ' に進めなかった');
+      say(name + ' は位置が変わったので、先へ進めなかった', c.pos, to);
       return;
     }
     if (!inBoard(to) || noEntry(to) || same(to, s.hero.pos) || blockingItem(s, to) || wallAt(s, to) || charAt(s, to)) {
       arrived();
-      say(name + ' はふさがれていて、' + label(to) + ' に進めなかった');
+      say(name + ' はふさがれていて、先へ進めなかった', c.pos, to);
       return;
     }
     c.pos = { ...to };
     // 罠などの出来事は、移動の出来事のあとに並べる
     const messages = [];
-    const stop = charTrap(s, c, (text) => messages.push(text));
+    const stop = charTrap(s, c, (...args) => messages.push(args));
     if (stop || messages.length) {
       arrived();
       from.x = c.pos.x;
       from.y = c.pos.y;
-      messages.forEach(say);
+      messages.forEach((args) => say(...args));
     }
     if (stop) return;
   }
@@ -352,8 +357,12 @@ function moveChar(s, c, path, say) {
 function resolve(s, plans, random = Math.random, onEvent = () => {}) {
   if (s.phase !== 'play' || s.winner) return [];
   const events = [];
-  const say = (text) => {
-    const event = { turn: s.turn, text };
+  // cells は、画面で光らせるマス。伏せた物のマスは入れない
+  const say = (text, ...cells) => {
+    const event = { turn: s.turn, text, cells: cells.map((p) => ({ x: p.x, y: p.y })) };
+    // 能力を使って最初の出来事には、使ったキャラを付ける（画面の演出に使う）
+    if (say.cutin) event.cutin = say.cutin;
+    say.cutin = null;
     events.push(event);
     onEvent(event, s);
   };
@@ -393,7 +402,7 @@ function expireItems(s, say) {
     if (last > s.turn) continue;
     const item = s.items[k];
     removeItem(s, k);
-    if (item) say(label(parseKey(k)) + ' の' + ITEMS[item].name + 'が消えた');
+    if (item) say(ITEMS[item].name + 'が消えた', parseKey(k));
   }
 }
 
@@ -421,7 +430,7 @@ function findTrap(s, c, say) {
   const k = key(c.pos);
   if (!s.traps[k] || s.revealed.includes(k)) return;
   s.revealed.push(k);
-  say(CHARS[c.id].name + ' が ' + label(c.pos) + ' の' + TRAPS[s.traps[k]].name + 'を見つけた');
+  say(CHARS[c.id].name + ' が' + TRAPS[s.traps[k]].name + 'を見つけた', c.pos);
 }
 
 // キャラが入ったマスの罠を処理する。移動が止まるなら true。
@@ -434,34 +443,20 @@ function charTrap(s, c, say) {
   const item = s.items[k];
   if (item && (CHARS[c.id].eats || []).includes(item)) {
     removeItem(s, k);
-    say(CHARS[c.id].name + ' が ' + label(c.pos) + ' の' + ITEMS[item].name + 'を食べた');
+    say(CHARS[c.id].name + ' が' + ITEMS[item].name + 'を食べた', c.pos);
   }
 
   // NPC 側が仕掛けたキャラ罠は、魔王軍がかかる
   if (side === 'demon' && s.snares.includes(k)) {
     s.snares = s.snares.filter((x) => x !== k);
-    setRest(c, label(c.pos) + 'のキャラ罠にかかった');
+    setRest(c, 'キャラ罠にかかった');
     c.stunned = true;
-    say(CHARS[c.id].name + ' が ' + label(c.pos) + ' のキャラ罠にかかった！ 次のターンは休み');
+    say(CHARS[c.id].name + ' がキャラ罠にかかった！ 次のターンは休み', c.pos);
     stop = true;
   }
-  // 罠を見つけるキャラは、発動させずに見えるようにする
-  if (CHARS[c.id].finder) {
-    findTrap(s, c, say);
-    return stop;
-  }
-  // 勇者向けの罠にかかるのは、NPC のキャラだけ
-  const t = s.traps[k];
-  // 強制会話は勇者だけに効く。キャラは止まらず、罠も残る
-  if (!t || side !== 'npc' || t === 'talk') return stop;
-  removeTrap(s, k);
-  if (t === 'dummy') {
-    say(CHARS[c.id].name + ' が ' + label(c.pos) + ' のダミーを踏んだ（消えた）');
-    return stop;
-  }
-  setRest(c, label(c.pos) + 'の' + TRAPS[t].name + 'を踏んだ');
-  say(CHARS[c.id].name + ' が ' + label(c.pos) + ' の' + TRAPS[t].name + 'を踏んだ。次のターンは休み');
-  return true;
+  // 勇者向けの罠は、キャラには効かない（踏んでも残る）。罠を見つけるキャラは、通ると見えるようになる
+  if (CHARS[c.id].finder) findTrap(s, c, say);
+  return stop;
 }
 
 // 干渉で消せる物があるか。壁は相手の陣営のものだけ
@@ -483,6 +478,7 @@ function removeItem(s, k) {
 
 function resolveInterference(s, a, say) {
   const spec = CHARS[a.actor].interfere;
+  if (!spec) return;
   const actor = charById(s, a.actor);
   const title = CHARS[a.actor].name + ' の干渉「' + spec.label + '」';
   if (spec.type === 'object') {
@@ -494,7 +490,7 @@ function resolveInterference(s, a, say) {
     const item = s.items[k];
     if (item) removeItem(s, k);
     else s.walls = s.walls.filter((w) => w.k !== k);
-    say(title + '：' + label(a.cell) + ' の' + (item ? ITEMS[item].name : '壁') + 'を消した');
+    say(title + '：' + (item ? ITEMS[item].name : '壁') + 'を消した', a.cell);
     return;
   }
   const target = charById(s, a.target);
@@ -513,9 +509,6 @@ function resolveInterference(s, a, say) {
     target.nextRooted = true;
     if (!target.nextRest) target.nextReason = '足止めされた';
     say(title + '：' + CHARS[target.id].name + ' は次のターン移動できない');
-  } else if (spec.effect === 'rest') {
-    setRest(target, '威圧された');
-    say(title + '：' + CHARS[target.id].name + ' は次のターン行動不能');
   } else {
     const d = { x: target.pos.x - actor.pos.x, y: target.pos.y - actor.pos.y };
     const messages = [];
@@ -525,10 +518,10 @@ function resolveInterference(s, a, say) {
       if (!inBoard(to) || noEntry(to) || charAt(s, to) || same(to, s.hero.pos) || blockingItem(s, to) || wallAt(s, to)) break;
       target.pos = to;
       moved++;
-      if (charTrap(s, target, (text) => messages.push(text))) break;
+      if (charTrap(s, target, (...args) => messages.push(args))) break;
     }
-    say(title + '：' + CHARS[target.id].name + ' を ' + moved + ' マス動かした（' + label(target.pos) + '）');
-    messages.forEach(say);
+    say(title + '：' + CHARS[target.id].name + ' を ' + moved + ' マス動かした', target.pos);
+    messages.forEach((args) => say(...args));
   }
 }
 
@@ -540,12 +533,12 @@ function resolveWarp(s, side, a, say) {
   const p = a.cell;
   if (!target || CHARS[a.target].side !== side || charAt(s, p) || noEntry(p) || same(p, s.hero.pos) || blockingItem(s, p) ||
     wallAt(s, p) || dist(p, s.hero.pos) > WARP_RANGE) {
-    say(title + 'は不発（' + label(p) + ' がふさがっているか、勇者から遠い）');
+    say(title + 'は不発（行き先がふさがっているか、勇者から遠い）', p);
     return;
   }
   actor.warp -= 1;
   target.pos = { ...p };
-  say(title + '：' + CHARS[a.target].name + ' が ' + label(p) + ' に現れた');
+  say(title + '：' + CHARS[a.target].name + ' が現れた', p);
   charTrap(s, target, say);
 }
 
@@ -555,7 +548,7 @@ function resolvePlacement(s, side, a, say) {
   const name = CHARS[a.actor].name;
   const p = a.cell;
   // 理由を返す。隣なら空文字。
-  const adjacentError = inBoard(p) && dist(actor.pos, p) === 1 ? '' : 'そのときの位置 ' + label(actor.pos) + ' の隣ではない';
+  const adjacentError = inBoard(p) && dist(actor.pos, p) === 1 ? '' : 'そのときの位置からは届かない';
 
   if (a.kind === 'snare') {
     if (side !== 'npc') return;
@@ -577,16 +570,16 @@ function resolvePlacement(s, side, a, say) {
       else if (!canWall(s, p)) error = visited(s, p) ? '勇者が通ったマス' : '置けないマスか、扉への道がふさがる';
     }
     if (error) {
-      say(name + ' の壁は不発（' + label(p) + '：' + error + '）');
+      say(name + ' の壁は不発（' + error + '）', p);
       return;
     }
     actor.wall -= 1;
     s.walls.push({ k: key(p), owner: side });
-    say(name + ' が ' + label(p) + ' に壁を作った');
+    say(name + ' が壁を作った', p);
     const mine = s.walls.filter((w) => w.owner === side);
     if (mine.length > WALL_MAX) {
       s.walls = s.walls.filter((w) => w !== mine[0]);
-      say(label(parseKey(mine[0].k)) + ' の古い壁が崩れた');
+      say('古い壁が崩れた', parseKey(mine[0].k));
     }
     return;
   }
@@ -597,7 +590,7 @@ function resolvePlacement(s, side, a, say) {
 
   let error = adjacentError;
   if (!error) {
-    if (visited(s, p) && spec.item !== 'fake') error = '勇者が通ったマス';
+    if (visited(s, p) && !spec.item) error = '勇者が通ったマス';
     else if (wallAt(s, p)) error = '壁があるマス';
     else if (same(p, DOOR) || same(p, s.hero.pos)) error = '勇者か扉のマス';
     else if (charAt(s, p)) error = CHARS[charAt(s, p).id].name + ' がいるマス';
@@ -606,7 +599,8 @@ function resolvePlacement(s, side, a, say) {
   }
   if (error) {
     // 伏せる罠は、狙ったマスも理由も出さない
-    say(name + ' の「' + spec.label + '」は不発' + (spec.trap ? '' : '（' + label(p) + '：' + error + '）'));
+    if (spec.trap) say(name + ' の「' + spec.label + '」は不発');
+    else say(name + ' の「' + spec.label + '」は不発（' + error + '）', p);
   } else if (spec.trap) {
     s.traps[key(p)] = spec.trap;
     say(name + ' が何かを伏せた');
@@ -620,7 +614,7 @@ function resolvePlacement(s, side, a, say) {
       s.hero.visited = s.hero.visited.filter((x) => x !== key(p));
       s.lures.push(key(p));
     }
-    say(name + ' が ' + label(p) + ' に' + ITEMS[spec.item].name + 'を置いた');
+    say(name + ' が' + ITEMS[spec.item].name + 'を置いた', p);
   }
 }
 
@@ -737,7 +731,7 @@ function moveHero(s, say) {
       say('呪いで逆へ進もうとしたが、進めない');
       return;
     }
-    say('呪いで勇者は逆へ進む：' + label(hero.pos) + ' → ' + label(to));
+    say('呪いで勇者は逆へ進む', hero.pos, to);
     hero.path.push({ ...to });
     enter(s, to, say);
     return;
@@ -751,17 +745,17 @@ function moveHero(s, say) {
     }
     const c = charAt(s, wall);
     c.pos = { ...hero.pos };
-    say('勇者は ' + CHARS[c.id].name + ' と場所を入れ替えて押し通る：' + label(hero.pos) + ' → ' + label(wall));
+    say('勇者は ' + CHARS[c.id].name + ' と場所を入れ替えて押し通る', hero.pos, wall);
     hero.path.push({ ...wall });
     enter(s, wall, say);
     return;
   }
-  const verb = intent.type === 'back' ? '来た道を戻る' : '目標は' + intent.target.name + '（' + label(intent.target.pos) + '）';
-  const text = '勇者：' + label(hero.pos) + ' → ' + label(intent.to) + '（' + verb + '）';
+  const text = intent.type === 'back' ? '勇者が来た道を戻った' : '勇者が進んだ（目標は' + intent.target.name + '）';
+  const from = { ...hero.pos };
   if (intent.type === 'back') hero.path.pop();
   else hero.path.push({ ...intent.to });
   hero.pos = { ...intent.to };
-  say(text);
+  say(text, from, intent.to);
   enter(s, intent.to, say);
 }
 

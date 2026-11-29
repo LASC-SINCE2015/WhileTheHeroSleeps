@@ -1,6 +1,7 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root { --npc: #3b82d6; --demon: #d0453c; --hero: #f5c518; --ink: #f3efe4; --night: #171a2b; --panel: #232742; --line: #454a6e; }
 body { font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif; background: var(--night); color: var(--ink); font-size: 14px; line-height: 1.5; }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgba(12, 14, 26, .42), rgba(12, 14, 26, .62)), url("../assets/stage/cave_bg.webp") center top / cover no-repeat; }
 #app { max-width: 480px; margin: 0 auto; padding: 8px 10px 32px; }
 
 button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 6px; cursor: pointer; touch-action: manipulation; }
@@ -38,29 +39,40 @@ h2 { font-size: 17px; margin: 6px 0; }
 .hint { background: var(--panel); border-radius: 6px; padding: 5px 8px; font-size: 12px; margin: 6px 0; }
 .hint.warn { background: #6b2a2a; font-weight: bold; }
 
-.board { display: grid; grid-template-columns: repeat(10, 1fr); gap: 1px; background: #9a9a8f; border: 2px solid #9a9a8f; margin: 4px 0; }
-.cell { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; background: #f4f1e6; color: #222; overflow: hidden; display: flex; align-items: center; justify-content: center; }
-.cell.noentry { background: repeating-linear-gradient(45deg, #f4f1e6 0 4px, #e0dccc 4px 6px); }
-.cell.visited { background: #cfcabb; }
-.cell.gate { background: #d9c58e; }
-.cell.path { background: #bfeac9; }
-.cell.wall { background: #6b5b4b; }
-.cell.wall.npc { background: #4a5f7d; }
-.cell.wall.demon { background: #7d4a46; }
+.board { display: grid; grid-template-columns: repeat(10, 1fr); background: url("../assets/stage/cave_floor.webp") center / cover; border: 3px solid #2b231c; border-radius: 6px; box-shadow: 0 4px 18px rgba(0, 0, 0, .6); margin: 4px 0; overflow: hidden; }
+.cell { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-right: 1px solid rgba(40, 28, 18, .35); border-bottom: 1px solid rgba(40, 28, 18, .35); border-radius: 0; background: transparent; color: #222; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.cell.noentry { background: repeating-linear-gradient(45deg, transparent 0 4px, rgba(30, 20, 12, .22) 4px 6px); }
+.cell.visited { background: rgba(20, 16, 30, .36); }
+.cell.gate { background: rgba(255, 214, 110, .28); }
+.cell.path { background: rgba(80, 220, 130, .42); }
+.cell.wall { background: rgba(20, 14, 10, .35); }
+.cell.wall.npc { background: linear-gradient(transparent 55%, rgba(59, 130, 214, .85)); }
+.cell.wall.demon { background: linear-gradient(transparent 55%, rgba(208, 69, 60, .85)); }
+.rock { position: absolute; inset: 2%; width: 96%; height: 96%; object-fit: contain; pointer-events: none; }
+.door { width: 100%; height: 100%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 0 3px rgba(255, 90, 60, .8)); }
 .cell.option { box-shadow: inset 0 0 0 3px #1e9e4a; }
 .cell.target { box-shadow: inset 0 0 0 3px #e08a00; }
 .cell.chosen { box-shadow: inset 0 0 0 3px #7b2fbf; }
+.cell.flash::after { content: ""; position: absolute; inset: 0; border: 3px solid #ff3d7f; background: rgba(255, 61, 127, .18); pointer-events: none; z-index: 2; animation: flash .5s ease-in-out 2 alternate; }
+@keyframes flash { from { opacity: 1; } to { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .cell.flash::after { animation: none; } }
 .cell.goal { outline: 2px dashed #0b57b0; outline-offset: -3px; }
 
-.token { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 90%; aspect-ratio: 1; border-radius: 50%; color: #fff; font-size: clamp(7px, 2.2vw, 10px); font-weight: bold; line-height: 1.05; white-space: nowrap; }
-.token br { display: block; }
-.token.npc { background: var(--npc); }
-.token.demon { background: var(--demon); }
-.token.hero { background: var(--hero); color: #222; }
-.token.off { opacity: .45; }
-.token.selected { outline: 3px solid #1e9e4a; }
-.token.todo { box-shadow: 0 0 0 3px #ff8a00; }
-.gatename { font-size: 10px; color: #554; }
+/* 盤のコマ：全身の絵と、足元の陣営の色 */
+.token { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 1px; }
+.token::before { content: ""; position: absolute; left: 8%; right: 8%; bottom: 1px; height: 34%; border-radius: 50%; }
+.token img { position: relative; width: 100%; height: 98%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .55)); pointer-events: none; }
+.token.npc::before { background: rgba(59, 130, 214, .78); }
+.token.demon::before { background: rgba(208, 69, 60, .78); }
+.token.hero::before { background: rgba(245, 197, 24, .95); }
+.token .hp { position: absolute; right: 0; top: 0; background: #222; color: #ffd83d; border-radius: 4px; font-size: 9px; font-weight: bold; line-height: 1.2; padding: 0 2px; }
+.token.off img { opacity: .45; filter: grayscale(1); }
+.token.selected { box-shadow: inset 0 0 0 3px #1e9e4a; }
+.token.todo { box-shadow: inset 0 0 0 3px #ff8a00; }
+.attr { position: absolute; right: 0; top: 0; z-index: 1; font-size: 8px; font-weight: bold; color: #fff; border-radius: 3px; line-height: 1.2; padding: 0 1px; }
+.attr.npc { background: #2463b5; }
+.attr.demon { background: #b5322b; }
+.gatename { font-size: 10px; font-weight: bold; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .item { border: 2px solid #8a5a00; background: #ffe9b0; border-radius: 4px; padding: 0 2px; font-weight: bold; font-size: 12px; line-height: 1.3; }
 .item.fake { background: #e9ccf5; border-color: #6d2a8a; }
 .item.fading { opacity: .38; border-style: dashed; }
@@ -69,7 +81,8 @@ h2 { font-size: 17px; margin: 6px 0; }
 .trap.found { background: #ffe94d; border: 1px solid #c00; border-radius: 3px; padding: 0 1px; }
 .snare { position: absolute; left: 1px; bottom: 0; font-size: 9px; font-weight: bold; color: #fff; background: #2463b5; border-radius: 3px; padding: 0 1px; line-height: 1.2; }
 .sense { position: absolute; right: 0; bottom: 0; font-size: 9px; font-weight: bold; background: #fff3a0; border: 1px solid #a80; border-radius: 3px; color: #000; line-height: 1.1; padding: 0 1px; }
-.ghost { font-size: 8px; color: #555; border: 1px dashed #777; border-radius: 50%; padding: 3px 1px; }
+.ghost { position: absolute; inset: 8%; border: 1px dashed #777; border-radius: 50%; display: flex; justify-content: center; }
+.ghost img { height: 100%; width: 100%; object-fit: contain; opacity: .28; filter: grayscale(1); pointer-events: none; }
 .order { position: absolute; left: 0; top: 0; z-index: 1; min-width: 13px; height: 13px; border-radius: 7px; background: #176b31; color: #fff; font-size: 9px; font-weight: bold; line-height: 13px; text-align: center; }
 .order.ability { background: #7b2fbf; }
 .order.inline { position: static; flex: none; min-width: 18px; height: 18px; border-radius: 9px; line-height: 18px; font-size: 11px; }
@@ -105,3 +118,18 @@ h2 { font-size: 17px; margin: 6px 0; }
 .end h2 { font-size: 28px; color: var(--hero); text-align: center; margin-top: 16px; }
 .end h3 { margin-top: 12px; }
 details summary { cursor: pointer; margin: 8px 0; }
+
+.lineup { display: flex; justify-content: center; align-items: flex-end; gap: 0; margin: 14px 0 4px; }
+.lineup img { width: 14.2%; height: 78px; object-fit: contain; object-position: bottom; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .6)); }
+.tabs button img { display: block; width: 100%; height: 44px; object-fit: contain; pointer-events: none; }
+
+/* 能力を使ったときの絵 */
+.stage { position: relative; }
+.cutin { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; display: flex; align-items: flex-end; justify-content: center; animation: cutin 2.8s ease forwards; }
+.cutin.npc { background: linear-gradient(115deg, rgba(23, 26, 43, .96), rgba(59, 130, 214, .9)); }
+.cutin.demon { background: linear-gradient(115deg, rgba(23, 26, 43, .96), rgba(208, 69, 60, .9)); }
+.cutin img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; animation: cutin-slide .45s ease-out; }
+.cutin figcaption { position: absolute; left: 0; bottom: 8px; padding: 2px 16px 2px 12px; background: var(--ink); color: #14172a; font-size: 20px; font-weight: bold; border-radius: 0 20px 20px 0; }
+@keyframes cutin { 0% { opacity: 0; } 8%, 68% { opacity: 1; } 82%, 100% { opacity: 0; visibility: hidden; } }
+@keyframes cutin-slide { from { transform: translateX(35%) scale(1.06); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cutin img { animation: none; } }

@@ -72,9 +72,9 @@ export function submitPlan(match, role, ops, random = Math.random) {
   if (!ROLES.every((r) => match.plans[r])) return { ok: true, resolved: false };
 
   const before = Object.keys(state.traps);
-  const frames = [{ turn: state.turn, text: state.turn + 'ターン目の行動を開始', view: viewFor(state, 'public') }];
+  const frames = [{ turn: state.turn, text: state.turn + 'ターン目の行動を開始', cells: [], view: viewFor(state, 'public') }];
   const events = R.resolve(state, match.plans, random, (event, now) => {
-    frames.push({ turn: event.turn, text: event.text, view: viewFor(now, 'public') });
+    frames.push({ turn: event.turn, text: event.text, cells: event.cells, cutin: event.cutin, view: viewFor(now, 'public') });
   });
   // 解決のあとの盤（物が消えた状態など）も見せる
   frames[frames.length - 1].view = viewFor(state, 'public');

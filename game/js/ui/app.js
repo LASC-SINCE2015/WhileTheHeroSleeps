@@ -7,16 +7,19 @@ import { CONFIG } from '../config.js';
 import { $, button, has } from './dom.js';
 import { boardHtml, legendHtml } from './board.js';
 import { createPlanner } from './planner.js';
+import { pieceImg, cutinSrc, preload } from './art.js';
 
 const root = $('#app');
 let match = null;
-// いまの画面。{ render(), onCell?(p), onAct?(act, data) }
+// いまの画面。{ render(), onCell?(p), onAct?(act, data), start?(), dispose?() }
 let screen = null;
 
 function show(next) {
+  if (screen && screen.dispose) screen.dispose();
   screen = next;
   render();
   window.scrollTo(0, 0);
+  if (screen.start) screen.start();
 }
 
 const render = () => { root.innerHTML = screen.render(); };
@@ -33,6 +36,8 @@ function titleScreen() {
   return {
     render: () => '<section class="center title"><h1>勇者が<br>寝たあとで</h1>' +
       '<p>電源を切ったあとのRPGで、NPCと魔王軍が勇者を奪い合う。</p>' +
+      '<div class="lineup">' + ['mina', 'rico', 'lulu', 'hero', 'dogma', 'mimic', 'velg']
+        .map((id) => pieceImg(id, id === 'hero' ? '勇者' : R.CHARS[id].name)).join('') + '</div>' +
       button('new', '2人で対戦する', { cls: 'big main' }) +
       '<p class="note">いまは1台の端末を交互に使います。キャラは固定です。<br>NPC側：ミナ・リコ・ルル／魔王軍：ドグマ・ミミック・ヴェルグ</p>' +
       '<p class="version">ver ' + CONFIG.VERSION + '</p></section>',
@@ -86,7 +91,7 @@ function setupScreen(role) {
         }
         html += button('random', 'おまかせ') + button('clear', '全部消す') + '</div>';
       }
-      html += '<div class="tabs">' + mine.map((c) => button('place', R.CHARS[c.id].name, {
+      html += '<div class="tabs">' + mine.map((c) => button('place', pieceImg(c.id, '') + R.CHARS[c.id].name, {
         data: { id: c.id }, cls: role + (tool === 'char' && selected === c.id ? ' on' : '')
       })).join('') + '</div>';
       return html + button('done', '準備できた', { cls: 'big main' }) + legendHtml();
@@ -138,42 +143,76 @@ function planTurn(role) {
         const result = submitPlan(match, role, planner.ops());
         if (!result.ok) { planner.setNotice(result.error); return true; }
         if (!result.resolved) planTurn('demon');
-        else show(readyScreen());
+        else show(playbackScreen(match.frames));
         return false;
       }
     });
   });
 }
 
-function readyScreen() {
-  return {
-    render: () => '<section class="center"><h2>2人の作戦がそろいました</h2><p>ここからは、2人で一緒に画面を見てください。</p>' +
-      button('play', '結果を見る', { cls: 'big main' }) + '</section>',
-    onAct: () => { show(playbackScreen(match.frames)); }
-  };
-}
-
-// ---- 結果の再生 ----
+// 少し間を置いて、出来事を 1 つずつ自動で進める。最後で止まり、次へ進むのはボタンを押してから。
 function playbackScreen(frames) {
   let index = 0;
+  let paused = false;
+  let timer = null;
+  const last = () => index === frames.length - 1;
+  const cutinOf = (frame) => (frame.cutin ? cutinSrc(frame.cutin) : null);
+
+  const stop = () => {
+    clearTimeout(timer);
+    timer = null;
+  };
+  // 最初の画面は、2 人が画面を見る準備ができるように長めに待つ
+  const schedule = () => {
+    stop();
+    if (paused || last()) return;
+    timer = setTimeout(() => {
+      index++;
+      render();
+      scrollLog();
+      schedule();
+    }, index === 0 ? CONFIG.PLAYBACK_FIRST_MS : cutinOf(frames[index]) ? CONFIG.PLAYBACK_CUTIN_MS : CONFIG.PLAYBACK_STEP_MS);
+  };
+  // 記録は、いちばん新しい行が見えるようにする
+  const scrollLog = () => {
+    const log = $('.log');
+    if (log) log.scrollTop = log.scrollHeight;
+  };
+
   return {
     render() {
       const frame = frames[index];
-      const last = index === frames.length - 1;
       let html = header(frame.view);
-      html += '<div class="board">' + boardHtml(frame.view) + '</div>';
-      html += '<p class="event">' + frame.text + '</p>';
-      html += '<ol class="log">' + frames.slice(1, index + 1).map((f) => '<li>' + f.text + '</li>').join('') + '</ol>';
-      html += '<div class="actions two">' + button('skip', '最後まで飛ばす', { disabled: last }) +
-        (last ? button('after', match.state.phase === 'end' ? '決着！' : '次のターンへ', { cls: 'main' }) : button('step', '次へ', { cls: 'main' })) + '</div>';
-      return html;
+      html += '<div class="stage"><div class="board">' + boardHtml(frame.view, { flash: frame.cells }) + '</div>';
+      // 能力の絵は盤に重ねて出し、少したつと消える
+      if (cutinOf(frame)) {
+        html += '<figure class="cutin ' + R.CHARS[frame.cutin].side + '"><img src="' + cutinOf(frame) + '" alt="">' +
+          '<figcaption>' + R.CHARS[frame.cutin].name + '</figcaption></figure>';
+      }
+      html += '</div>';
+      html += '<p class="event" aria-live="polite">' + (index === 0 ? '2人の作戦がそろいました。一緒に画面を見てください。' : frame.text) + '</p>';
+      if (last()) {
+        html += button('after', match.state.phase === 'end' ? '決着！' : '次のターンへ', { cls: 'big main' });
+      } else {
+        html += '<div class="actions two">' + button('pause', paused ? '再開する' : '一時停止', { cls: paused ? 'main' : '' }) +
+          button('skip', '最後まで飛ばす') + '</div>';
+      }
+      return html + '<ol class="log">' + frames.slice(1, index + 1).map((f) => '<li>' + f.text + '</li>').join('') + '</ol>';
     },
+    start: schedule,
+    dispose: stop,
     onAct(act) {
-      if (act === 'step') index++;
-      else if (act === 'skip') index = frames.length - 1;
-      else if (match.state.phase === 'end') { show(endScreen()); return false; }
+      if (act === 'pause') {
+        paused = !paused;
+        schedule();
+      } else if (act === 'skip') {
+        index = frames.length - 1;
+        stop();
+      } else if (match.state.phase === 'end') { show(endScreen()); return false; }
       else { planTurn('npc'); return false; }
-      return true;
+      render();
+      scrollLog();
+      return false;
     }
   };
 }
@@ -216,4 +255,5 @@ window.addEventListener('beforeunload', (e) => {
   if (match && match.state.phase === 'play') e.preventDefault();
 });
 
+preload();
 show(titleScreen());

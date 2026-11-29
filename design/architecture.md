@@ -31,6 +31,7 @@ flowchart TB
 | `js/core/view.js` | 陣営ごとに見てよい情報だけを取り出す |
 | `js/core/match.js` | 準備と作戦を受け取り、検査して解決する。相手の作戦と伏せた情報を持つ唯一の場所 |
 | `js/ui/*.js` | 画面。`getView` / `viewFor` で絞り込んだ情報だけを使う |
+| `js/ui/art.js`、`assets/` | 絵の場所と先読み。`assets/chibi/` は盤のコマ、`assets/cutin/` は能力を使ったときの絵（元ファイルは `assets_src/`） |
 | `js/package.json` | Node.js で試験するときに、ES モジュールとして読み込むための指定 |
 
 ES モジュールを使うので、ファイルを直接開くのではなく、Web サーバー経由で開きます。

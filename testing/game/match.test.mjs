@@ -90,11 +90,13 @@ test('作戦がそろうと解決し、演出用の盤にも伏せた情報は�
   const result = submitPlan(m, 'demon', [{ type: 'ability', action: { actor: 'dogma', kind: 'support', cell: at('B8') } }]);
   assert.ok(result.resolved);
   assert.ok(m.frames.length >= 3);
-  assert.ok(m.frames.some((f) => f.text.includes('ミナ が C3 から B3 へ移動した')));
+  // 移動は、文ではなく光らせるマス（元と先）で場所を伝える
+  const moved = m.frames.find((f) => f.text === 'ミナ が移動した');
+  assert.deepStrictEqual(moved.cells, [at('C3'), at('B3')]);
   for (const f of m.frames) {
     assert.deepStrictEqual(f.view.traps, {});
     assert.deepStrictEqual(f.view.snares, []);
-    assert.ok(!f.text.includes('B8'));
+    assert.ok(!f.cells.some((c) => R.same(c, at('B8'))), '伏せた罠のマスが光る');
   }
   assert.strictEqual(m.state.turn, 2);
   assert.ok(!('trapHistory' in getView(m, 'npc')));
@@ -114,6 +116,93 @@ test('決着すると、途中で伏せたものも含めて答え合わせが�
   assert.ok(view.trapHistory.some((t) => t.k === R.key(at('B8')) && t.turn === 1));
   assert.ok(view.trapHistory.some((t) => t.k === R.key(at('E4'))));
   assert.ok(!submitPlan(m, 'npc', []).ok);
+});
+
+test('勇者向けの罠はNPCのキャラに効かない。止まらず、休まず、罠は残る。リコが通ると見える', () => {
+  const m = started();
+  for (const [name, type] of [['B3', 'hole'], ['B4', 'curse'], ['D4', 'encounter']]) m.state.traps[R.key(at(name))] = type;
+  R.charById(m.state, 'lulu').pos = at('H5');
+  submitPlan(m, 'npc', [{ type: 'move', id: 'mina', path: [at('B3')] }, { type: 'move', id: 'rico', path: [at('D4'), at('D5')] }]);
+  submitPlan(m, 'demon', [], () => 0);
+  assert.strictEqual(R.label(R.charById(m.state, 'rico').pos), 'D5');
+  assert.ok(!R.charById(m.state, 'mina').rest);
+  assert.ok(!R.charById(m.state, 'rico').rest);
+  assert.strictEqual(m.state.traps[R.key(at('B3'))], 'hole');
+  assert.strictEqual(m.state.traps[R.key(at('D4'))], 'encounter');
+  assert.deepStrictEqual(m.state.revealed, [R.key(at('D4'))]);
+  assert.ok(!m.frames.some((f) => f.text.includes('踏んだ')));
+});
+
+test('ヴェルグに干渉はない', () => {
+  const m = started();
+  R.charById(m.state, 'mina').pos = at('G7');
+  assert.deepStrictEqual(R.targetCells(m.state, 'velg', 'interfere'), []);
+  assert.ok(!submitPlan(m, 'demon', [{ type: 'ability', action: { actor: 'velg', kind: 'interfere', target: 'mina' } }]).ok);
+});
+
+test('弁当や光は、勇者がいなければ通ったマスにも置ける。勇者は引き返して取る。罠は置けない', () => {
+  for (const [actor, hp] of [['mina', 30], ['lulu', 20]]) {
+    const m = started();
+    m.state.traps = {};
+    for (let i = 0; i < 2; i++) {
+      submitPlan(m, 'npc', []);
+      submitPlan(m, 'demon', [], () => 0);
+    }
+    assert.strictEqual(R.label(m.state.hero.pos), 'E3');
+    m.state.hp = 40;
+    R.charById(m.state, actor).pos = at('D2');
+    const cells = R.targetCells(m.state, actor, 'support').map(R.label);
+    assert.ok(cells.includes('E2'));
+    assert.ok(!R.targetCells(m.state, actor, 'support', at('D3')).map(R.label).includes('E3'), '勇者がいるマス');
+    assert.ok(submitPlan(m, 'npc', [{ type: 'ability', action: { actor, kind: 'support', cell: at('E2') } }]).ok);
+    submitPlan(m, 'demon', [], () => 0);
+    assert.strictEqual(R.label(m.state.hero.pos), 'E2');
+    assert.strictEqual(m.state.hp, 40 + hp);
+  }
+  const t = started();
+  R.charById(t.state, 'dogma').pos = at('B7');
+  t.state.hero.visited.push(R.key(at('B8')));
+  assert.ok(!R.targetCells(t.state, 'dogma', 'support').map(R.label).includes('B8'), '罠は置けない');
+});
+
+test('能力を使った出来事には、使ったキャラが付く。移動には付かない', () => {
+  const m = started();
+  R.charById(m.state, 'mina').pos = at('B3');
+  submitPlan(m, 'npc', [{ type: 'ability', action: { actor: 'mina', kind: 'support', cell: at('B4') } }, { type: 'move', id: 'mina', path: [at('A3')] }]);
+  submitPlan(m, 'demon', [], () => 0);
+  assert.deepStrictEqual(m.frames.filter((f) => f.cutin).map((f) => f.cutin), ['mina']);
+  assert.ok(m.frames.find((f) => f.cutin).text.includes('回復弁当を置いた'));
+});
+
+test('画面に出る出来事の文に、マスの記号は入らない', () => {
+  let seed = 11;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const pick = (list) => list[Math.floor(random() * list.length)];
+  for (let n = 0; n < 150; n++) {
+    const m = started();
+    R.randomTraps(m.state, random);
+    while (m.state.phase === 'play') {
+      for (const role of ['npc', 'demon']) {
+        const view = getView(m, role);
+        const team = view.chars.filter((c) => R.CHARS[c.id].side === role);
+        const ops = [];
+        const actor = pick(team);
+        const kind = pick(['support', 'snare', 'wall', 'warp']);
+        const cells = R.targetCells(view, actor.id, kind);
+        if (cells.length) ops.push({ type: 'ability', action: { actor: actor.id, kind, cell: pick(cells), target: pick(team).id } });
+        for (const c of team) {
+          const board = R.preview(view, role, ops);
+          const path = [];
+          let options;
+          while (random() < 0.6 && (options = R.stepOptions(board, c.id, path)).length) path.push(pick(options));
+          if (path.length) ops.push({ type: 'move', id: c.id, path });
+        }
+        submitPlan(m, role, R.validateOps(view, role, ops).ops, random);
+      }
+    }
+    for (const e of m.state.log) assert.ok(!/[A-J](10|[1-9])(?![0-9])/.test(e.text), e.text);
+    for (const c of m.state.chars) assert.ok(!/[A-J](10|[1-9])/.test(c.restReason), c.restReason);
+  }
 });
 
 test('でたらめな作戦で300試合しても、必ず決着し、隠し情報が漏れない', () => {
