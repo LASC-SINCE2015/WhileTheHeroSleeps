@@ -12,6 +12,13 @@ ES モジュールを使うので、Web サーバー経由で開きます。た�
 python -m http.server 8768 --bind 127.0.0.1 --directory game
 ```
 
+## 公開のしかた
+
+`master` にプッシュ（マージ）すると、GitHub Actions が試験を実行し、成功したら `game/` を GitHub Pages に公開します。公開先は https://lasc-since2015.github.io/WhileTheHeroSleeps/ です。
+
+- 初回だけ、リポジトリの **Settings → Pages → Build and deployment → Source** を「**GitHub Actions**」にします。
+- 公開のたびに、`game/js/config.js` の `VERSION` の末尾を 1 増やします（初回は 0.1.0 のまま）。
+
 ## フォルダ構成
 
 | フォルダ | 内容 |
@@ -20,6 +27,7 @@ python -m http.server 8768 --bind 127.0.0.1 --directory game
 | [design/](design/README.md) | 設計書（どう作るか） |
 | [game/](game/) | ゲーム本体 |
 | [testing/](testing/README.md) | 確認内容（テスト計画）と確認結果 |
+| [.github/workflows/](.github/workflows/pages.yml) | GitHub Pages への公開（GitHub Actions） |
 
 ## ブランチ
 
