@@ -303,7 +303,7 @@ test('経路は動く直前の盤で決める。同じターンに作られた�
   assert.strictEqual(R.label(m.state.hero.pos), 'F3');
 });
 
-test('キャラが1体ふさぐだけなら横へよける。大回りになるなら待つ。場所は入れ替えない', () => {
+test('キャラが1体ふさぐだけなら横へよける。大回りでも待たず、場所も入れ替えない', () => {
   const near = R.newGame();
   near.phase = 'play';
   R.charById(near, 'mina').pos = at('E2');
@@ -313,13 +313,12 @@ test('キャラが1体ふさぐだけなら横へよける。大回りになる�
   far.chars.forEach((c, i) => { c.pos = { x: i < 3 ? 0 : 9, y: 2 + i }; });
   buildWalls(far, ['B3', 'C3', 'D3', 'F3', 'G3', 'H3', 'I3', 'D2', 'F2']);
   R.charById(far, 'mina').pos = at('E3');
-  R.resolve(far, {}, () => 0);
-  assert.strictEqual(R.label(far.hero.pos), 'E2');
-  R.resolve(far, {}, () => 0);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 6; i++) {
+    const before = R.label(far.hero.pos);
     R.resolve(far, {}, () => 0);
-    assert.strictEqual(R.label(far.hero.pos), 'E2', 'いつまでも待ち、キャラのマスには入らない');
-    assert.strictEqual(R.label(R.charById(far, 'mina').pos), 'E3');
+    assert.notStrictEqual(R.label(far.hero.pos), before, '待たずに必ず動く');
+    assert.notStrictEqual(R.label(far.hero.pos), 'E3', 'キャラのマスには入らない');
+    assert.strictEqual(R.label(R.charById(far, 'mina').pos), 'E3', '場所を入れ替えない');
   }
 });
 

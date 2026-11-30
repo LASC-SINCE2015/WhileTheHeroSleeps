@@ -713,19 +713,20 @@ function compare(a, b) {
   return 0;
 }
 
-// キャラをよける道がこの歩数より長くなるなら、よけずにそのキャラの前で待つ
-const AROUND_LIMIT = 2;
-
-// 勇者の次の一歩を、盤を変えずに判断する。今の盤だけから、毎回計算し直す
+// 勇者の次の一歩を、盤を変えずに判断する。今の盤だけから、毎回計算し直す。
+// キャラのマスは通れず、待つこともしない。キャラをよける道が目標になければ、扉へ向かう道、
+// それもなければ近くの空いたマスへ進む。四方がふさがれているときだけ動けない。
 function heroIntent(s) {
   const here = s.hero.pos;
   const target = heroTarget(s);
-  const through = wayTo(s, target.pos);
-  if (through) {
-    const around = wayTo(s, target.pos, true);
-    const way = around && around.steps <= through.steps + AROUND_LIMIT ? around : through;
-    return charAt(s, way.cell) ? { type: 'wait', to: here, blocker: way.cell, target }
-      : { type: 'step', to: way.cell, target };
+  for (const goal of [target, { pos: DOOR, name: '扉' }]) {
+    const way = wayTo(s, goal.pos, true);
+    if (way) return { type: 'step', to: way.cell, target: goal };
+  }
+  const open = neighbors(here).filter((p) => !charAt(s, p) && !wallAt(s, p));
+  if (open.length) {
+    open.sort((a, b) => dist(a, target.pos) - dist(b, target.pos));
+    return { type: 'step', to: open[0], target };
   }
   return { type: 'wait', to: here, blocker: null, target };
 }
@@ -772,8 +773,8 @@ function moveHero(s, say) {
     return;
   }
   if (intent.type === 'wait') {
-    // キャラのいるマスは通れない。どかない限り、前まで進んで待つ
-    say('勇者は道をふさがれて待っている');
+    // 四方をキャラと壁にふさがれたときだけ
+    say('勇者は四方をふさがれて動けない');
     return;
   }
   const text = '勇者が進んだ（目標は' + intent.target.name + '）';
