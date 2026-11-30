@@ -1,7 +1,7 @@
 // 本体の対戦管理の試験。実行：node testing/game/match.test.mjs
 import assert from 'node:assert';
 import * as R from '../../game/js/core/rules.js';
-import { createMatch, submitSetup, submitPlan, getView } from '../../game/js/core/match.js';
+import { createMatch, submitSetup, submitPlan, getView, exportRecord } from '../../game/js/core/match.js';
 import { createCpu } from '../../game/js/core/cpu.js';
 
 const at = (name) => ({ x: R.COLS.indexOf(name[0]), y: Number(name.slice(1)) - 1 });
@@ -374,6 +374,26 @@ test('CPU同士で対戦すると、作戦はすべて受け付けられて決�
     }
     assert.ok(m.state.winner);
   }
+});
+
+test('勇者が通ったマスにも壁を置ける', () => {
+  const m = started();
+  const s = m.state;
+  s.hero.visited.push('3,3');
+  assert.ok(R.CHARS.mina.wall);
+  const mina = R.charById(s, 'mina');
+  mina.pos = { x: 3, y: 2 };
+  assert.ok(R.targetCells(s, 'mina', 'wall').some((p) => p.x === 3 && p.y === 3));
+});
+
+test('解析用の記録を出せる。決着前は伏せた罠を含まない', () => {
+  const m = started();
+  assert.ok(submitPlan(m, 'npc', []).ok);
+  assert.ok(submitPlan(m, 'demon', []).resolved);
+  const rec = JSON.parse(exportRecord(m));
+  assert.strictEqual(rec.turns.length, 1);
+  assert.ok(rec.turns[0].log.length > 0);
+  assert.ok(!exportRecord(m).includes('hole'));
 });
 
 test('勇者はキャラ罠を認識しない。罠があっても経路は変わらず、素通りする', () => {

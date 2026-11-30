@@ -12,7 +12,9 @@ export function createMatch() {
     plans: { npc: null, demon: null },
     // 試合後の答え合わせに使う、伏せられた罠の一覧
     trapHistory: [],
-    frames: []
+    frames: [],
+    // 解析用の記録。ターンごとの作戦・出来事・盤の要約
+    record: []
   };
 }
 
@@ -72,6 +74,8 @@ export function submitPlan(match, role, ops, random = Math.random) {
   if (!ROLES.every((r) => match.plans[r])) return { ok: true, resolved: false };
 
   const before = Object.keys(state.traps);
+  const planned = { npc: match.plans.npc.ops, demon: match.plans.demon.ops };
+  const startedAt = { hp: state.hp, hero: R.key(state.hero.pos) };
   // time は画面の時間帯。両陣営が動くのは夜、勇者が動くのは昼
   const turn = state.turn;
   const frames = [{ turn, time: 'night', text: turn + 'ターン目の夜。勇者はテントで眠っている', cells: [], view: viewFor(state, 'public') }];
@@ -96,6 +100,15 @@ export function submitPlan(match, role, ops, random = Math.random) {
     if (!before.includes(k)) match.trapHistory.push({ k, type, turn: frames[0].turn });
   }
   match.frames = frames;
+  match.record.push({
+    turn, plans: JSON.parse(JSON.stringify(planned)), from: startedAt,
+    log: frames.filter((f, i) => i > 0 && f.cells !== undefined && f.text).map((f) => f.text),
+    after: {
+      hp: state.hp, hero: R.key(state.hero.pos), winner: state.winner,
+      chars: state.chars.map((c) => ({ id: c.id, pos: R.key(c.pos), rest: Boolean(c.rest) })),
+      walls: state.walls.map((w) => w.k + ':' + w.owner), items: Object.keys(state.items).map((k) => k + ':' + state.items[k])
+    }
+  });
   match.plans = { npc: null, demon: null };
   return { ok: true, resolved: true, events };
 }
@@ -110,4 +123,19 @@ export function getView(match, role) {
   // 答え合わせは、決着してから
   if (match.state.phase === 'end') view.trapHistory = match.trapHistory.slice();
   return view;
+}
+
+// 解析用の記録を、貼り付けられる文字列にする。伏せた罠は、決着するまで含めない。
+export function exportRecord(match) {
+  const ended = match.state.phase === 'end';
+  const out = {
+    game: 'while-the-hero-sleeps', turn: match.state.turn, phase: match.state.phase, winner: match.state.winner,
+    setups: ['npc', 'demon'].map((r) => match.setups[r] && {
+      role: r, chars: match.setups[r].chars.map((c) => ({ id: c.id, pos: R.key(c.pos) })),
+      traps: r === 'demon' && !ended ? '(決着まで非公開)' : Object.entries(match.setups[r].traps).map(([k, t]) => k + ':' + t)
+    }).filter(Boolean),
+    turns: match.record
+  };
+  if (ended) out.trapHistory = match.trapHistory;
+  return JSON.stringify(out, null, 1);
 }

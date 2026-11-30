@@ -1,7 +1,7 @@
 // 画面の切り替え。1 人で CPU と遊ぶか、1 台の端末を 2 人で交互に使う。
 // 試合の中身は match.js が持ち、画面には getView / viewFor の結果だけを渡す。
 import * as R from '../core/rules.js';
-import { createMatch, submitSetup, submitPlan, getView } from '../core/match.js';
+import { createMatch, submitSetup, submitPlan, getView, exportRecord } from '../core/match.js';
 import { viewFor } from '../core/view.js';
 import { createCpu } from '../core/cpu.js';
 import { CONFIG } from '../config.js';
@@ -38,7 +38,8 @@ function header(view) {
   const level = view.hp <= 30 ? 'low' : view.hp <= 50 ? 'mid' : '';
   return '<header class="status"><div class="hpbar"><div class="hpfill ' + level + '" style="width:' + view.hp + '%"></div>' +
     '<span>勇者のHP ' + view.hp + '</span></div><div class="turn">' + view.turn + ' / ' + R.DRAW_TURN + 'ターン' +
-    '<small>回数回復まで' + (R.RECHARGE_EVERY - ((view.turn - 1) % R.RECHARGE_EVERY)) + '・ルル復活' + (view.reviveUsed ? '済' : '可') + '</small></div></header>';
+    '<small>回数回復まで' + (R.RECHARGE_EVERY - ((view.turn - 1) % R.RECHARGE_EVERY)) + '・ルル復活' + (view.reviveUsed ? '済' : '可') + '</small></div>' +
+    button('record', '記録', { cls: 'record' }) + '</header>';
 }
 
 // ---- タイトル ----
@@ -274,14 +275,26 @@ function endScreen() {
       '<p class="note">伏せられた罠の全部です。絵の右の数字は伏せたターン（0は開始前）。</p>' +
       '<div class="board">' + boardHtml({ ...view, traps: {}, snares: [] }, { history }) + '</div>' +
       '<details><summary>できごとの記録</summary><ol class="log">' + view.log.map((e) => '<li>[' + e.turn + '] ' + e.text + '</li>').join('') + '</ol></details>' +
-      button('title', 'タイトルへ', { cls: 'big main' }) + '</section>',
+      button('record', '記録をコピー') + button('title', 'タイトルへ', { cls: 'big main' }) + '</section>',
     onAct: () => { match = null; cpu = null; show(titleScreen()); return false; }
   };
+}
+
+// 解析用の記録をコピーする。コピーできない端末では、選択できる欄に出す
+async function copyRecord() {
+  const text = exportRecord(match);
+  try {
+    await navigator.clipboard.writeText(text);
+    window.alert('記録をコピーしました。イシューなどに貼り付けてください。');
+  } catch (err) {
+    window.prompt('この記録をコピーしてください', text);
+  }
 }
 
 root.addEventListener('click', (e) => {
   const target = e.target.closest('button');
   if (!target || target.disabled) return;
+  if (target.dataset.act === 'record') { if (match) copyRecord(); return; }
   const current = screen;
   if (target.classList.contains('cell')) {
     if (!current.onCell) return;
