@@ -172,8 +172,7 @@ export function createPlanner(view, role) {
     ops.forEach((op, i) => { if (op.type === 'move') orders[op.id] = i + 1; });
     const action = ability();
 
-    let text = forecast.note || (forecast.type === 'wait' ? '道がふさがれて動けない' : forecast.type === 'back' ? '来た道を戻る'
-      : '目標は' + forecast.target.name);
+    let text = forecast.note || (forecast.type === 'wait' ? '道がふさがれて動けない' : '目標は' + forecast.target.name);
     if (forecast.route.length) text += '（進路は盤の ' + ROUTE_MARKS.slice(0, forecast.route.length).join('') + '）';
 
     let out = '<p class="forecast"><b>勇者の予報</b> ' + text + '</p>';
