@@ -164,7 +164,7 @@ test('リコは初めに立っているマスの罠も見つける。応援の�
   assert.strictEqual(R.charById(s, 'rico').uses, 0);
 });
 
-test('キャラ罠は何回でも置けて、魔王軍だけがかかる。場所は記録に出ない', () => {
+test('足止め縄は何回でも置けて、魔王軍だけがかかる。場所は記録に出ない', () => {
   const s = game();
   put(s, 'mina', 'C5');
   const first = R.resolve(s, plans({ action: { actor: 'mina', kind: 'snare', cell: at('C6') } }));
@@ -177,10 +177,10 @@ test('キャラ罠は何回でも置けて、魔王軍だけがかかる。場�
   put(s, 'dogma', 'C7');
   R.resolve(s, plans({}, { paths: { dogma: [at('C6')] } }));
   assert.ok(R.charById(s, 'dogma').rest);
-  assert.ok(R.charById(s, 'dogma').restReason.includes('キャラ罠'));
+  assert.ok(R.charById(s, 'dogma').restReason.includes('足止め縄'));
 });
 
-test('魔王軍はキャラ罠を使えない', () => {
+test('魔王軍は足止め縄を使えない', () => {
   const s = game();
   put(s, 'dogma', 'C6');
   assert.deepStrictEqual(R.targetCells(s, 'dogma', 'snare', at('C6')), []);
@@ -518,7 +518,7 @@ test('予報は、消えたあとの弁当を目指さない', () => {
   assert.strictEqual(f.target.name, '回復弁当');
 });
 
-test('魔王軍がいるマスには、キャラ罠を指定できない', () => {
+test('魔王軍がいるマスには、足止め縄を指定できない', () => {
   const s = game();
   put(s, 'mina', 'C5');
   put(s, 'dogma', 'C6');
@@ -526,19 +526,19 @@ test('魔王軍がいるマスには、キャラ罠を指定できない', () =>
   assert.ok(R.targetCells(s, 'mina', 'snare').some((p) => R.label(p) === 'B5'));
 });
 
-test('キャラ罠を置いたマスへ、あとから魔王軍が移動すると発動する。残りの行動はできない', () => {
+test('足止め縄を置いたマスへ、あとから魔王軍が移動すると発動する。残りの行動はできない', () => {
   const s = game();
   put(s, 'mina', 'C5');
   put(s, 'dogma', 'C7');
   const events = R.resolve(s, plans({ ops: [ability('mina', 'snare', 'C6')] },
     { ops: [move('dogma', 'C6'), ability('dogma', 'support', 'B6')] }), () => 0);
-  assert.ok(events.some((e) => e.text.includes('キャラ罠にかかった')));
+  assert.ok(events.some((e) => e.text.includes('足止め縄にかかった')));
   assert.strictEqual(Object.keys(s.traps).length, 0);
   assert.strictEqual(R.charById(s, 'dogma').uses, 2);
   assert.ok(R.charById(s, 'dogma').rest);
 });
 
-test('キャラ罠にかかる前に操作した能力は、実行される', () => {
+test('足止め縄にかかる前に操作した能力は、実行される', () => {
   const s = game();
   put(s, 'mina', 'C5');
   put(s, 'dogma', 'C7');
@@ -548,7 +548,7 @@ test('キャラ罠にかかる前に操作した能力は、実行される', ()
   assert.ok(R.charById(s, 'dogma').rest);
 });
 
-test('ワープした先のキャラ罠も発動する', () => {
+test('ワープした先の足止め縄も発動する', () => {
   const s = game();
   s.snares.push(R.key(at('E3')));
   R.resolve(s, plans({}, { ops: [ability('velg', 'warp', 'E3', 'dogma'), move('dogma', 'E4')] }), () => 0);
@@ -556,7 +556,7 @@ test('ワープした先のキャラ罠も発動する', () => {
   assert.ok(R.charById(s, 'dogma').rest);
 });
 
-test('キャラ罠にかかった魔王軍の隣の NPC は、そのターンも次のターンも攻撃されない', () => {
+test('足止め縄にかかった魔王軍の隣の NPC は、そのターンも次のターンも攻撃されない', () => {
   const s = game();
   put(s, 'mina', 'B6');
   put(s, 'dogma', 'C7');

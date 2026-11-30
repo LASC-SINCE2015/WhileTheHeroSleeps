@@ -44,11 +44,11 @@ const SHAPES = {
   curse: g(path('M12 2.500c-5.200 0-8.800 3.6-8.800 8.4 0 3 1.4 5 3.600 6.200V21h10.400v-3.900c2.200-1.200 3.600-3.2 3.600-6.200 0-4.800-3.600-8.400-8.800-8.400z', '#c79bf2') +
     circle(8.500, 11.500, 2.500, INK, NO_EDGE) + circle(15.500, 11.500, 2.500, INK, NO_EDGE) + path('M12 14l-1.500 2.800h3z', INK, NO_EDGE)) +
     line('M10 19v2M14 19v2', INK, 1.2),
-  // キャラ罠：投げ縄の輪
+  // 足止め縄：投げ縄の輪
   snare: line('M10.500 4C5.500 4 2.500 6.500 2.500 10s3 6 8 6 8-2.500 8-6-3-6-8-6zM15 15c0 3 2.500 3 3 6', INK, 4.600) +
     line('M10.500 4C5.500 4 2.500 6.500 2.500 10s3 6 8 6 8-2.500 8-6-3-6-8-6zM15 15c0 3 2.500 3 3 6', '#e8b45a', 2.4)
 };
 
-const NAMES = { ...Object.fromEntries(Object.entries({ ...R.ITEMS, ...R.TRAPS }).map(([k, v]) => [k, v.name])), snare: 'キャラ罠' };
+const NAMES = { ...Object.fromEntries(Object.entries({ ...R.ITEMS, ...R.TRAPS }).map(([k, v]) => [k, v.name])), snare: '足止め縄' };
 
 export const icon = (id) => '<svg class="icon" viewBox="0 0 24 24" role="img" aria-label="' + NAMES[id] + '">' + SHAPES[id] + '</svg>';

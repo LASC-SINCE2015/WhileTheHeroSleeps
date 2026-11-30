@@ -14,7 +14,7 @@ export function viewFor(state, role) {
   if (role !== 'demon') {
     for (const k of Object.keys(view.traps)) if (!view.revealed.includes(k)) delete view.traps[k];
   }
-  // キャラ罠：仕掛けた NPC 側だけ
+  // 足止め縄：仕掛けた NPC 側だけ
   if (role !== 'npc') view.snares = [];
   // 「！」の数：NPC 側だけ。場所は分からないので、数だけを渡す
   if (role === 'npc') {

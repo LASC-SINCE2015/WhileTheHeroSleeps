@@ -88,12 +88,12 @@ function newGame() {
       warp: CHARS[id].warp ? CHARS[id].warp.uses : 0,
       wall: CHARS[id].wall ? CHARS[id].wall.uses : 0,
       rest: false, rooted: false, nextRest: false, nextRooted: false, restReason: '', nextReason: '',
-      // このターン、キャラ罠にかかった。残りの行動ができず、隣の NPC も攻撃できない
+      // このターン、足止め縄にかかった。残りの行動ができず、隣の NPC も攻撃できない
       stunned: false
     })),
     traps: {},
     revealed: [],
-    // キャラ罠を使えるのは NPC 側だけ
+    // 足止め縄を使えるのは NPC 側だけ
     snares: [],
     walls: [],
     // 勇者が通ったマスに置かれ、引き返して寄っていく物の場所
@@ -305,7 +305,7 @@ function runOp(s, side, op, say, used) {
     used[side] = true;
   }
   if (c.stunned) {
-    say(CHARS[id].name + ' はキャラ罠で動けず、残りの行動ができない');
+    say(CHARS[id].name + ' は足止め縄で動けず、残りの行動ができない');
     return;
   }
   if (op.type === 'move') {
@@ -460,12 +460,12 @@ function charTrap(s, c, say) {
     say(CHARS[c.id].name + ' が' + ITEMS[item].name + 'を食べた', c.pos);
   }
 
-  // NPC 側が仕掛けたキャラ罠は、魔王軍がかかる
+  // NPC 側が仕掛けた足止め縄は、魔王軍がかかる
   if (side === 'demon' && s.snares.includes(k)) {
     s.snares = s.snares.filter((x) => x !== k);
-    setRest(c, 'キャラ罠にかかった');
+    setRest(c, '足止め縄にかかった');
     c.stunned = true;
-    say(CHARS[c.id].name + ' がキャラ罠にかかった！ 次のターンは休み', c.pos);
+    say(CHARS[c.id].name + ' が足止め縄にかかった！ 次のターンは休み', c.pos);
     stop = true;
   }
   // 勇者向けの罠は、キャラには効かない（踏んでも残る）。罠を見つけるキャラは、通ると見えるようになる
@@ -556,7 +556,7 @@ function resolveWarp(s, side, a, say) {
   charTrap(s, target, say);
 }
 
-// 応援・妨害・壁・キャラ罠
+// 応援・妨害・壁・足止め縄
 function resolvePlacement(s, side, a, say) {
   const actor = charById(s, a.actor);
   const name = CHARS[a.actor].name;
@@ -568,7 +568,7 @@ function resolvePlacement(s, side, a, say) {
     if (side !== 'npc') return;
     // 仕掛けたマスは、結果の文に出さない
     if (adjacentError || noEntry(p) || same(p, s.hero.pos) || s.items[key(p)] || wallAt(s, p) || charAt(s, p)) {
-      say(name + ' のキャラ罠は不発');
+      say(name + ' の足止め縄は不発');
     } else {
       if (!s.snares.includes(key(p))) s.snares.push(key(p));
       say(name + ' が何かを仕掛けた');
@@ -647,7 +647,7 @@ function damage(s, amount, say) {
 }
 
 // 勇者の攻撃 → 魔王軍の NPC への攻撃。このターン休んでいたキャラは、対象にも仕掛ける側にもならない。
-// 勇者に攻撃された魔王軍と、キャラ罠にかかった魔王軍は、NPC を攻撃できない。
+// 勇者に攻撃された魔王軍と、足止め縄にかかった魔王軍は、NPC を攻撃できない。
 function resolveAdjacency(s, say, random) {
   const pick = (list) => list[Math.floor(random() * list.length)];
   const awake = (side) => s.chars.filter((c) => CHARS[c.id].side === side && !c.rest);

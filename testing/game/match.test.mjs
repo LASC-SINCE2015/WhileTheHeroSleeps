@@ -57,7 +57,7 @@ test('NPC側の画面には、伏せた罠の場所が一切含まれない。�
   assert.strictEqual(view.sense.rico, 1);
 });
 
-test('魔王軍の画面には罠が見え、キャラ罠と「！」は含まれない', () => {
+test('魔王軍の画面には罠が見え、足止め縄と「！」は含まれない', () => {
   const m = started();
   m.state.snares.push(R.key(at('H6')));
   const view = getView(m, 'demon');

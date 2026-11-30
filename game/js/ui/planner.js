@@ -51,7 +51,7 @@ export function createPlanner(view, role) {
   function actionText(a) {
     const info = R.CHARS[a.actor];
     if (a.kind === 'warp') return info.name + '：' + R.CHARS[a.target].name + ' をワープ';
-    if (a.kind === 'snare') return info.name + '：キャラ罠を仕掛ける';
+    if (a.kind === 'snare') return info.name + '：足止め縄を仕掛ける';
     if (a.kind === 'wall') return info.name + '：壁を作る';
     const what = a.kind === 'support' ? info.support.label : info.interfere.label;
     return info.name + '：' + what + (a.target ? ' → ' + R.CHARS[a.target].name : '');
@@ -157,7 +157,7 @@ export function createPlanner(view, role) {
       const noTarget = !R.targetCells(beforeAbility(), c.id, 'interfere').length;
       html += button('interfere', info.interfere.label + '<small>' + (noTarget ? '対象なし' : '干渉') + '</small>', { cls: on('interfere'), disabled: noTarget });
     }
-    if (role === 'npc') html += button('snare', 'キャラ罠<small>回数無限</small>', { cls: on('snare') });
+    if (role === 'npc') html += button('snare', '足止め縄<small>回数無限</small>', { cls: on('snare') });
     if (info.wall) html += button('wall', info.wall.label + '<small>残り' + c.wall + '</small>', { cls: on('wall'), disabled: c.wall <= 0 });
     if (info.warp) html += button('warp', info.warp.label + '<small>残り' + c.warp + '</small>', { cls: on('warp'), disabled: c.warp <= 0 });
     return html + '</div>';

@@ -229,7 +229,7 @@
     const info = R.CHARS[a.actor];
     const name = info.name;
     if (a.kind === 'warp') return name + '「味方をワープ」→ ' + R.CHARS[a.target].name + ' を ' + R.label(a.cell) + ' へ';
-    if (a.kind === 'snare') return name + '「キャラ罠」→ ' + R.label(a.cell);
+    if (a.kind === 'snare') return name + '「足止め縄」→ ' + R.label(a.cell);
     if (a.kind === 'wall') return name + '「壁を作る」→ ' + R.label(a.cell);
     const what = a.kind === 'support' ? info.support.label : info.interfere.label;
     return name + '「' + what + '」→ ' + (a.target ? R.CHARS[a.target].name : R.label(a.cell));
@@ -257,7 +257,7 @@
       return warpWho ? name + '：' + R.CHARS[warpWho].name + ' の行き先（橙の枠。勇者から' + R.WARP_RANGE + 'マス以内）をクリック。'
         : name + '：ワープさせる味方（自分も可）をクリック。';
     }
-    if (mode === 'snare') return name + '：キャラ罠を仕掛ける隣のマスをクリック。魔王軍だけがかかり、魔王軍には見えません。';
+    if (mode === 'snare') return name + '：足止め縄を仕掛ける隣のマスをクリック。魔王軍だけがかかり、魔王軍には見えません。';
     if (mode === 'wall') return name + '：壁を作る隣のマス（橙の枠）をクリック。扉への道を完全にはふさげません。';
     if (mode === 'interfere' && R.CHARS[selected].interfere.type === 'attr') {
       return side === 'npc' ? name + '：隣の相手（橙の枠）をクリック。'
@@ -294,7 +294,7 @@
     if (info.support) html += button('support', info.support.label + '（残り' + c.uses + '）', { data, cls: on('support'), disabled: c.rest || !R.canSupport(c) });
     const noTarget = !R.targetCells(viewForAbility(), c.id, 'interfere').length;
     html += button('interfere', '干渉：' + info.interfere.label + (noTarget ? '（隣に対象なし）' : ''), { data, cls: on('interfere'), disabled: c.rest || noTarget });
-    if (side === 'npc') html += button('snare', 'キャラ罠（回数無限）', { data, cls: on('snare'), disabled: c.rest });
+    if (side === 'npc') html += button('snare', '足止め縄（回数無限）', { data, cls: on('snare'), disabled: c.rest });
     if (info.wall) html += button('wall', info.wall.label + '（残り' + c.wall + '）', { data, cls: on('wall'), disabled: c.rest || c.wall <= 0 });
     if (info.warp) html += button('warp', info.warp.label + '（残り' + c.warp + '）', { data, cls: on('warp'), disabled: c.rest || c.warp <= 0 });
     return html + '</div></div>';
