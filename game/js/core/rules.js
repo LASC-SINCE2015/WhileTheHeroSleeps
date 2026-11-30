@@ -81,7 +81,7 @@ function newGame() {
     phase: 'setup',
     turn: 1,
     hp: 100,
-    hero: { pos: { ...ENTRANCE }, visited: [key(ENTRANCE)], talk: false, cursed: false, blocked: 0 },
+    hero: { pos: { ...ENTRANCE }, visited: [key(ENTRANCE)], talk: false, cursed: false },
     chars: Object.keys(CHARS).map((id) => ({
       id, pos: { x: start[id][0], y: start[id][1] }, uses: CHARS[id].support ? CHARS[id].support.uses : 0,
       warp: CHARS[id].warp ? CHARS[id].warp.uses : 0,
@@ -713,7 +713,7 @@ function compare(a, b) {
   return 0;
 }
 
-// キャラをよける道がこの歩数より長くなるなら、よけずに待って押し通る
+// キャラをよける道がこの歩数より長くなるなら、よけずにそのキャラの前で待つ
 const AROUND_LIMIT = 2;
 
 // 勇者の次の一歩を、盤を変えずに判断する。今の盤だけから、毎回計算し直す
@@ -772,20 +772,8 @@ function moveHero(s, say) {
     return;
   }
   if (intent.type === 'wait') {
-    hero.blocked += 1;
-    // 進みたいマスにいるキャラ
-    const spot = intent.blocker;
-    if (hero.blocked < 2 || !spot || !charAt(s, spot)) {
-      say('勇者は道をふさがれて待っている');
-      return;
-    }
-    const c = charAt(s, spot);
-    const here = { ...hero.pos };
-    c.pos = { ...here };
-    hero.pos = { ...spot };
-    say.walks = [{ id: 'hero', path: [here, { ...spot }] }, { id: c.id, path: [{ ...spot }, here] }];
-    say('勇者は ' + CHARS[c.id].name + ' と場所を入れ替えて押し通る', here, spot);
-    enter(s, spot, say);
+    // キャラのいるマスは通れない。どかない限り、前まで進んで待つ
+    say('勇者は道をふさがれて待っている');
     return;
   }
   const text = '勇者が進んだ（目標は' + intent.target.name + '）';
@@ -801,7 +789,6 @@ function enter(s, p, say) {
   const hero = s.hero;
   const k = key(p);
   hero.pos = { ...p };
-  hero.blocked = 0;
   if (!hero.visited.includes(k)) hero.visited.push(k);
 
   const t = s.traps[k];
