@@ -107,7 +107,6 @@ function newGame() {
 
 const charById = (s, id) => s.chars.find((c) => c.id === id);
 const charAt = (s, p) => s.chars.find((c) => same(c.pos, p));
-const visited = (s, p) => s.hero.visited.includes(key(p));
 const wallAt = (s, p) => s.walls.find((w) => w.k === key(p));
 // キャラが入れない物（宝箱）があるか
 const blockingItem = (s, p) => {
@@ -136,7 +135,7 @@ function canReachDoor(s, extraWall) {
 
 // 壁を置けるマスか（キャラがいるかは別に調べる）
 const canWall = (s, p) => inBoard(p) && !noEntry(p) && !same(p, s.hero.pos) && !s.items[key(p)] && !wallAt(s, p) &&
-  !visited(s, p) && canReachDoor(s, p);
+  canReachDoor(s, p);
 
 // ---- 準備 ----
 const trapCost = (s) => Object.values(s.traps).reduce((sum, t) => sum + TRAPS[t].cost, 0);
@@ -241,7 +240,7 @@ function targetCells(s, id, kind, from = charById(s, id).pos) {
   const spec = CHARS[id].support;
   if (!spec) return [];
   // 物は、勇者がいなければ通ったマスにも置ける。罠は通ったマスに置けない
-  return adjacent.filter((p) => (spec.item || !visited(s, p)) && !same(p, DOOR) && !same(p, s.hero.pos) &&
+  return adjacent.filter((p) => !same(p, DOOR) && !same(p, s.hero.pos) &&
     !s.items[key(p)] && !wallAt(s, p) && !(spec.trap && s.traps[key(p)]) && !occupied(s, p, id));
 }
 
@@ -575,7 +574,7 @@ function resolvePlacement(s, side, a, say) {
     let error = adjacentError;
     if (!error) {
       if (charAt(s, p)) error = CHARS[charAt(s, p).id].name + ' がいるマス';
-      else if (!canWall(s, p)) error = visited(s, p) ? '勇者が通ったマス' : '置けないマスか、扉への道がふさがる';
+      else if (!canWall(s, p)) error = '置けないマスか、扉への道がふさがる';
     }
     if (error) {
       say(name + ' の壁は不発（' + error + '）', p);
@@ -598,8 +597,7 @@ function resolvePlacement(s, side, a, say) {
 
   let error = adjacentError;
   if (!error) {
-    if (visited(s, p) && !spec.item) error = '勇者が通ったマス';
-    else if (wallAt(s, p)) error = '壁があるマス';
+    if (wallAt(s, p)) error = '壁があるマス';
     else if (same(p, DOOR) || same(p, s.hero.pos)) error = '勇者か扉のマス';
     else if (charAt(s, p)) error = CHARS[charAt(s, p).id].name + ' がいるマス';
     else if (spec.item && s.items[key(p)]) error = 'もう物があるマス';

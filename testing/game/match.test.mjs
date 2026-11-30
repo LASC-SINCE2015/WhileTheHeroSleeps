@@ -142,7 +142,7 @@ test('ヴェルグに干渉はない', () => {
   assert.ok(!submitPlan(m, 'demon', [{ type: 'ability', action: { actor: 'velg', kind: 'interfere', target: 'mina' } }]).ok);
 });
 
-test('弁当や光は、勇者がいなければ通ったマスにも置ける。勇者は最短で取りに行く。罠は置けない', () => {
+test('弁当や光は、勇者がいなければ通ったマスにも置ける。勇者は最短で取りに行く。罠も置ける', () => {
   for (const [actor, hp] of [['mina', 30], ['lulu', 20]]) {
     const m = started();
     m.state.traps = {};
@@ -164,7 +164,7 @@ test('弁当や光は、勇者がいなければ通ったマスにも置ける�
   const t = started();
   R.charById(t.state, 'dogma').pos = at('B7');
   t.state.hero.visited.push(R.key(at('B8')));
-  assert.ok(!R.targetCells(t.state, 'dogma', 'support').map(R.label).includes('B8'), '罠は置けない');
+  assert.ok(R.targetCells(t.state, 'dogma', 'support').map(R.label).includes('B8'), '罠も置ける');
 });
 
 test('能力を使った出来事には、使ったキャラが付く。移動には付かない', () => {
