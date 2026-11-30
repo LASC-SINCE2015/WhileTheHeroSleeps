@@ -192,3 +192,5 @@ details summary { cursor: pointer; margin: 8px 0; }
   .token.leaving { display: none; }
   .token.arriving { animation: none; }
 }
+
+button.record { padding: 4px 8px; font-size: 12px; min-height: 0; }

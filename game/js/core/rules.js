@@ -137,8 +137,9 @@ function canReachDoor(s, extraWall) {
 }
 
 // 壁を置けるマスか（キャラがいるかは別に調べる）
+// 勇者が通ったマスにも置ける
 const canWall = (s, p) => inBoard(p) && !noEntry(p) && !same(p, s.hero.pos) && !s.items[key(p)] && !wallAt(s, p) &&
-  !visited(s, p) && canReachDoor(s, p);
+  canReachDoor(s, p);
 
 // ---- 準備 ----
 const trapCost = (s) => Object.values(s.traps).reduce((sum, t) => sum + TRAPS[t].cost, 0);
@@ -581,7 +582,7 @@ function resolvePlacement(s, side, a, say) {
     let error = adjacentError;
     if (!error) {
       if (charAt(s, p)) error = CHARS[charAt(s, p).id].name + ' がいるマス';
-      else if (!canWall(s, p)) error = visited(s, p) ? '勇者が通ったマス' : '置けないマスか、扉への道がふさがる';
+      else if (!canWall(s, p)) error = '置けないマスか、扉への道がふさがる';
     }
     if (error) {
       say(name + ' の壁は不発（' + error + '）', p);
