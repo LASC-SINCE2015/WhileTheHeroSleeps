@@ -303,7 +303,7 @@ test('経路は動く直前の盤で決める。同じターンに作られた�
   assert.strictEqual(R.label(m.state.hero.pos), 'F3');
 });
 
-test('キャラが1体ふさぐだけなら横へよける。大回りになるなら待って押し通る', () => {
+test('キャラが1体ふさぐだけなら横へよける。大回りになるなら待つ。場所は入れ替えない', () => {
   const near = R.newGame();
   near.phase = 'play';
   R.charById(near, 'mina').pos = at('E2');
@@ -316,10 +316,11 @@ test('キャラが1体ふさぐだけなら横へよける。大回りになる�
   R.resolve(far, {}, () => 0);
   assert.strictEqual(R.label(far.hero.pos), 'E2');
   R.resolve(far, {}, () => 0);
-  assert.strictEqual(R.label(far.hero.pos), 'E2', '1回目は待つ');
-  R.resolve(far, {}, () => 0);
-  assert.strictEqual(R.label(far.hero.pos), 'E3', '2回目は入れ替わる');
-  assert.strictEqual(R.label(R.charById(far, 'mina').pos), 'E2');
+  for (let i = 0; i < 3; i++) {
+    R.resolve(far, {}, () => 0);
+    assert.strictEqual(R.label(far.hero.pos), 'E2', 'いつまでも待ち、キャラのマスには入らない');
+    assert.strictEqual(R.label(R.charById(far, 'mina').pos), 'E3');
+  }
 });
 
 test('結果の再生は、夜の行動 → 夜明け → 昼の勇者 → 日暮れの順になる。決着したターンは日暮れがない', () => {
