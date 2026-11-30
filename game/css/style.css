@@ -3,13 +3,10 @@
 body { font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif; background: var(--night); color: var(--ink); font-size: 14px; line-height: 1.5; }
 /* 背景の洞窟。夜の絵の上に昼の絵を重ね、時間帯でゆっくり出し入れする。#sky は夜明けと夕焼けの光 */
 body::before, body::after, #sky { content: ""; position: fixed; inset: 0; pointer-events: none; }
-body::before { z-index: -3; background: linear-gradient(rgba(8, 10, 24, .30), rgba(8, 10, 24, .50)), url("../assets/stage/cave_night.webp") center top / cover no-repeat; }
-body::after { z-index: -2; background: linear-gradient(rgba(20, 16, 20, .30), rgba(12, 14, 26, .55)), url("../assets/stage/cave_day.webp") center top / cover no-repeat; opacity: 0; transition: opacity 2.8s ease-in-out; }
+body::before { z-index: -3; background: linear-gradient(rgba(8, 10, 24, .40), rgba(8, 10, 24, .40)), url("../assets/stage/cave_night.webp") center top / cover no-repeat; }
+body::after { z-index: -2; background: linear-gradient(rgba(8, 10, 24, .40), rgba(8, 10, 24, .40)), url("../assets/stage/cave_day.webp") center top / cover no-repeat; opacity: 0; transition: opacity 2.8s ease-in-out; }
 body[data-time="dawn"]::after, body[data-time="day"]::after { opacity: 1; }
 #sky { z-index: -1; opacity: 0; }
-body[data-time="dawn"] #sky { background: linear-gradient(rgba(255, 252, 240, .85), rgba(255, 214, 190, .45) 45%, rgba(190, 200, 255, .15)); animation: sky-glow 3.2s ease-in-out; }
-body[data-time="dusk"] #sky { background: linear-gradient(rgba(255, 128, 50, .75), rgba(196, 66, 96, .45) 45%, rgba(54, 36, 110, .25)); animation: sky-glow 3.2s ease-in-out; }
-@keyframes sky-glow { 0%, 100% { opacity: 0; } 45% { opacity: 1; } }
 #app { max-width: 480px; margin: 0 auto; padding: 8px 10px 32px; }
 
 button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 6px; cursor: pointer; touch-action: manipulation; }
@@ -156,11 +153,6 @@ details summary { cursor: pointer; margin: 8px 0; }
 
 /* 床にかかる、時間帯の光。コマが見づらくならないように、コマより下に敷く */
 .board::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: transparent; }
-.board.time-night::before { background: rgba(22, 34, 100, .46); }
-.board.time-dawn::before { animation: board-dawn 3.2s ease-in-out both; }
-.board.time-dusk::before { animation: board-dusk 3.2s ease-in-out both; }
-@keyframes board-dawn { 0% { background-color: rgba(22, 34, 100, .46); } 50% { background-color: rgba(255, 249, 230, .52); } 100% { background-color: rgba(255, 249, 230, 0); } }
-@keyframes board-dusk { 0% { background-color: rgba(255, 130, 40, 0); } 45% { background-color: rgba(255, 112, 36, .40); } 100% { background-color: rgba(22, 34, 100, .46); } }
 
 /* テントで眠る勇者 */
 .token.asleep img { width: 108%; height: 100%; }

@@ -32,7 +32,7 @@ const ITEMS = {
   save: { name: 'セーブの光', hp: 20, group: 'heal', passable: true, life: 3 }
 };
 
-// interfere.type: 'attr' は相手キャラを属性勝負、'object' は隣の物を消す
+// interfere.type: 'attr' は相手キャラに効く、'object' は隣の物を消す
 const CHARS = {
   mina: { name: 'ミナ', side: 'npc', attr: '力', move: 1,
     support: { label: '回復弁当を置く', uses: 3, item: 'lunch' },
@@ -62,7 +62,6 @@ const CHARS = {
   interfere: null,
   warp: { label: '味方をワープ', uses: 1 } }
 };
-const BEATS = { '力': '技', '技': '魔', '魔': '力' };
 const SIDE_NAME = { npc: 'NPC側', demon: '魔王軍' };
 
 const key = (p) => p.x + ',' + p.y;
@@ -513,14 +512,8 @@ function resolveInterference(s, a, say) {
     say(title + '：' + CHARS[a.target].name + ' が隣にいないので不発');
     return;
   }
-  const mine = CHARS[a.actor].attr;
-  const theirs = CHARS[a.target].attr;
-  if (mine === theirs) {
-    say(title + '：同じ属性なので相殺');
-  } else if (BEATS[mine] !== theirs) {
-    setRest(actor, '干渉を跳ね返された');
-    say(title + '：跳ね返された。' + CHARS[a.actor].name + ' は次のターン休み');
-  } else if (spec.effect === 'root') {
+  // 属性に関係なく、どの相手にも効く
+  if (spec.effect === 'root') {
     target.nextRooted = true;
     if (!target.nextRest) target.nextReason = '足止めされた';
     say(title + '：' + CHARS[target.id].name + ' は次のターン移動できない');
