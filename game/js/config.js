@@ -1,5 +1,5 @@
 export const CONFIG = {
-  VERSION: '0.1.3',
+  VERSION: '0.1.6',
   // 結果を自動で進める間隔（ミリ秒）。最初の画面だけ長めにする
   PLAYBACK_FIRST_MS: 2000,
   PLAYBACK_STEP_MS: 1200,

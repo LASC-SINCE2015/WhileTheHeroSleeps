@@ -38,7 +38,8 @@ function header(view) {
   const level = view.hp <= 30 ? 'low' : view.hp <= 50 ? 'mid' : '';
   return '<header class="status"><div class="hpbar"><div class="hpfill ' + level + '" style="width:' + view.hp + '%"></div>' +
     '<span>勇者のHP ' + view.hp + '</span></div><div class="turn">' + view.turn + ' / ' + R.DRAW_TURN + 'ターン' +
-    '<small>回数回復まで' + (R.RECHARGE_EVERY - ((view.turn - 1) % R.RECHARGE_EVERY)) + '・ルル復活' + (view.reviveUsed ? '済' : '可') + '</small></div></header>';
+    '<small>回数回復まで' + (R.RECHARGE_EVERY - ((view.turn - 1) % R.RECHARGE_EVERY)) + '・ルル復活' + (view.reviveUsed ? '済' : '可') + '</small></div>' +
+    button('record', '記録', { cls: 'record' }) + '</header>';
 }
 
 // ---- タイトル ----
@@ -274,31 +275,36 @@ function endScreen() {
       '<p class="note">伏せられた罠の全部です。絵の右の数字は伏せたターン（0は開始前）。</p>' +
       '<div class="board">' + boardHtml({ ...view, traps: {}, snares: [] }, { history }) + '</div>' +
       '<details><summary>できごとの記録</summary><ol class="log">' + view.log.map((e) => '<li>[' + e.turn + '] ' + e.text + '</li>').join('') + '</ol></details>' +
-      '<div class="actions two">' + button('copylog', '記録をコピー') + button('savelog', '記録を保存') + '</div>' +
-      button('title', 'タイトルへ', { cls: 'big main' }) + '</section>',
-    onAct: (act) => {
-      if (act === 'copylog' || act === 'savelog') { shareRecord(act); return false; } match = null; cpu = null; show(titleScreen()); return false; }
+      '<div class="actions two">' + button('record', '記録をコピー') + button('savelog', '記録を保存') + '</div>' + button('title', 'タイトルへ', { cls: 'big main' }) + '</section>',
+    onAct: () => { match = null; cpu = null; show(titleScreen()); return false; }
   };
 }
 
-// 試合の記録を、コピーまたはファイルにする（長いので、貼り付けより保存のほうが確実）
-function shareRecord(act) {
+// 解析用の記録をコピーする。コピーできない端末では、選択できる欄に出す
+async function copyRecord() {
   const text = exportRecord(match);
-  const flash = (label) => { const b = root.querySelector('[data-act="' + act + '"]'); if (b) { const old = b.textContent; b.textContent = label; setTimeout(() => { b.textContent = old; }, 1500); } };
-  if (act === 'savelog') {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    a.download = 'while-the-hero-sleeps-log.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    flash('保存しました');
-  } else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => flash('コピーしました'), () => flash('コピーできません'));
-  else flash('コピーできません');
+  try {
+    await navigator.clipboard.writeText(text);
+    window.alert('記録をコピーしました。イシューなどに貼り付けてください。');
+  } catch (err) {
+    window.prompt('この記録をコピーしてください', text);
+  }
+}
+
+// 長い記録は貼り付けで切れることがあるので、ファイルにも保存できる
+function saveRecord() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([exportRecord(match)], { type: 'application/json' }));
+  a.download = 'while-the-hero-sleeps-log.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 root.addEventListener('click', (e) => {
   const target = e.target.closest('button');
   if (!target || target.disabled) return;
+  if (target.dataset.act === 'record') { if (match) copyRecord(); return; }
+  if (target.dataset.act === 'savelog') { if (match) saveRecord(); return; }
   const current = screen;
   if (target.classList.contains('cell')) {
     if (!current.onCell) return;

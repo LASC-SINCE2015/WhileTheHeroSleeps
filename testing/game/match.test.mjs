@@ -142,7 +142,7 @@ test('ヴェルグに干渉はない', () => {
   assert.ok(!submitPlan(m, 'demon', [{ type: 'ability', action: { actor: 'velg', kind: 'interfere', target: 'mina' } }]).ok);
 });
 
-test('弁当や光は、勇者がいなければ通ったマスにも置ける。勇者は引き返して取る。罠は置けない', () => {
+test('弁当や光は、勇者がいなければ通ったマスにも置ける。勇者は最短で取りに行く。罠も置ける', () => {
   for (const [actor, hp] of [['mina', 30], ['lulu', 20]]) {
     const m = started();
     m.state.traps = {};
@@ -164,7 +164,7 @@ test('弁当や光は、勇者がいなければ通ったマスにも置ける�
   const t = started();
   R.charById(t.state, 'dogma').pos = at('B7');
   t.state.hero.visited.push(R.key(at('B8')));
-  assert.ok(!R.targetCells(t.state, 'dogma', 'support').map(R.label).includes('B8'), '罠は置けない');
+  assert.ok(R.targetCells(t.state, 'dogma', 'support').map(R.label).includes('B8'), '罠も置ける');
 });
 
 test('能力を使った出来事には、使ったキャラが付く。移動には付かない', () => {
@@ -303,7 +303,7 @@ test('経路は動く直前の盤で決める。同じターンに作られた�
   assert.strictEqual(R.label(m.state.hero.pos), 'F3');
 });
 
-test('キャラが1体ふさぐだけなら横へよける。大回りになるなら待って押し通る', () => {
+test('キャラが1体ふさぐだけなら横へよける。大回りでも待たず、場所も入れ替えない', () => {
   const near = R.newGame();
   near.phase = 'play';
   R.charById(near, 'mina').pos = at('E2');
@@ -313,13 +313,13 @@ test('キャラが1体ふさぐだけなら横へよける。大回りになる�
   far.chars.forEach((c, i) => { c.pos = { x: i < 3 ? 0 : 9, y: 2 + i }; });
   buildWalls(far, ['B3', 'C3', 'D3', 'F3', 'G3', 'H3', 'I3', 'D2', 'F2']);
   R.charById(far, 'mina').pos = at('E3');
-  R.resolve(far, {}, () => 0);
-  assert.strictEqual(R.label(far.hero.pos), 'E2');
-  R.resolve(far, {}, () => 0);
-  assert.strictEqual(R.label(far.hero.pos), 'E2', '1回目は待つ');
-  R.resolve(far, {}, () => 0);
-  assert.strictEqual(R.label(far.hero.pos), 'E3', '2回目は入れ替わる');
-  assert.strictEqual(R.label(R.charById(far, 'mina').pos), 'E2');
+  for (let i = 0; i < 6; i++) {
+    const before = R.label(far.hero.pos);
+    R.resolve(far, {}, () => 0);
+    assert.notStrictEqual(R.label(far.hero.pos), before, '待たずに必ず動く');
+    assert.notStrictEqual(R.label(far.hero.pos), 'E3', 'キャラのマスには入らない');
+    assert.strictEqual(R.label(R.charById(far, 'mina').pos), 'E3', '場所を入れ替えない');
+  }
 });
 
 test('結果の再生は、夜の行動 → 夜明け → 昼の勇者 → 日暮れの順になる。決着したターンは日暮れがない', () => {
@@ -375,11 +375,56 @@ test('CPU同士で対戦すると、作戦はすべて受け付けられて決�
     assert.ok(m.state.winner);
     const text = exportRecord(m);
     const rec = JSON.parse(text);
-    assert.strictEqual(rec.turns.length, m.turns.length);
+    assert.strictEqual(rec.turns.length, m.record.length);
     assert.strictEqual(rec.winner, m.state.winner);
     assert.ok(!text.includes('"x"'), '座標は "x,y" の文字列にする');
     assert.ok(text.length < 30000, '記録は短くする: ' + text.length);
   }
+});
+
+test('勇者が通ったマスにも壁を置ける', () => {
+  const m = started();
+  const s = m.state;
+  s.hero.visited.push('3,3');
+  assert.ok(R.CHARS.mina.wall);
+  const mina = R.charById(s, 'mina');
+  mina.pos = { x: 3, y: 2 };
+  assert.ok(R.targetCells(s, 'mina', 'wall').some((p) => p.x === 3 && p.y === 3));
+});
+
+test('解析用の記録を出せる。決着前は伏せた罠を含まない', () => {
+  const m = started();
+  assert.ok(submitPlan(m, 'npc', []).ok);
+  assert.ok(submitPlan(m, 'demon', []).resolved);
+  const rec = JSON.parse(exportRecord(m));
+  assert.strictEqual(rec.turns.length, 1);
+  assert.ok(rec.turns[0].log.length > 0);
+  assert.ok(!exportRecord(m).includes('hole'));
+});
+
+test('勇者は足止め縄を認識しない。罠があっても経路は変わらず、素通りする', () => {
+  const base = R.newGame();
+  const baseRoute = R.forecast(base, 8).route;
+  assert.ok(baseRoute.length > 0);
+  for (const cell of baseRoute) {
+    const s = R.newGame();
+    s.snares.push(R.key(cell));
+    assert.deepStrictEqual(R.forecast(s, 8).route, baseRoute);
+  }
+  const walk = (withSnare) => {
+    const m = createMatch();
+    submitSetup(m, 'demon', { positions: DEMON_POS, traps: [] });
+    submitSetup(m, 'npc', { positions: { ...NPC_POS, mina: at('D3'), rico: at('C3') } });
+    const heroAt = [];
+    for (let i = 0; i < 4; i++) {
+      const ops = withSnare && i === 0 ? [{ type: 'ability', action: { actor: 'mina', kind: 'snare', cell: at('E3') } }] : [];
+      assert.ok(submitPlan(m, 'npc', ops).ok);
+      submitPlan(m, 'demon', []);
+      heroAt.push(R.key(m.state.hero.pos));
+    }
+    return heroAt;
+  };
+  assert.deepStrictEqual(walk(true), walk(false));
 });
 
 console.log(count + ' 件すべて成功');
