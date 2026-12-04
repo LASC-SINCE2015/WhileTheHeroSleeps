@@ -427,4 +427,14 @@ test('勇者は足止め縄を認識しない。罠があっても経路は変�
   assert.deepStrictEqual(walk(true), walk(false));
 });
 
+test('足止め縄の答え合わせ：仕掛けた縄とかかった縄を、決着後だけ渡す', () => {
+  const m = started();
+  assert.ok(submitPlan(m, 'npc', [{ type: 'ability', action: { actor: 'mina', kind: 'snare', cell: at('C4') } }]).ok);
+  submitPlan(m, 'demon', []);
+  assert.strictEqual(getView(m, 'public').snareHistory, undefined);
+  assert.deepStrictEqual(m.snareHistory.map((x) => [x.k, x.hit]), [['2,3', false]]);
+  m.state.phase = 'end';
+  assert.strictEqual(getView(m, 'npc').snareHistory.length, 1);
+});
+
 console.log(count + ' 件すべて成功');

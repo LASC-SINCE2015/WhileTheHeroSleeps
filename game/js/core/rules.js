@@ -28,7 +28,7 @@ const ITEMS = {
   // passable: キャラは通れて、上にいても何も起きない。life: 置いてから消えるまでのターン数
   lunch: { name: '回復弁当', hp: 30, group: 'heal', passable: true, life: 3 },
   chest: { name: '宝箱', hp: 10, group: 'chest' },
-  fake: { name: '偽の宝箱', hp: -30, group: 'chest' },
+  fake: { name: '偽の宝箱', hp: -20, group: 'chest' },
   save: { name: 'セーブの光', hp: 20, group: 'heal', passable: true, life: 3 }
 };
 

@@ -108,7 +108,7 @@ export const legendHtml = () => '<details class="legend"><summary>凡例とル�
   '<li>' + mark('hole') + ' バグ穴 -40 ／ ' + mark('encounter') + ' エンカウント -20 ／ ' + mark('talk') + ' 強制会話（勇者が1ターン停止）</li>' +
   '<li>' + mark('dummy') + ' ダミー ／ ' + mark('curse') + ' 呪い -10＋次は逆へ ／ <b class="key found"></b> 黄色の地：リコが見つけた罠</li>' +
   '<li>' + mark('lunch') + ' 回復弁当+30 ／ ' + mark('save') + ' セーブの光+20（3ターンで消える。薄いものはこのターンで消える）</li>' +
-  '<li>' + mark('chest') + ' 本物の宝箱+10 ／ ' + mark('fake') + ' 偽の宝箱-30 ／ ' + mark('snare') + ' 足止め縄</li>' +
+  '<li>' + mark('chest') + ' 本物の宝箱+10 ／ ' + mark('fake') + ' 偽の宝箱-20 ／ ' + mark('snare') + ' 足止め縄</li>' +
   '<li>岩は壁（誰も通れない。下の色は作った陣営）</li>' +
   '<li>両陣営は勇者が寝ている夜に動き、勇者は昼に動く。昼のあいだ、NPCは目の付いた岩の張りぼてに隠れる（動きや強さは変わらない）</li>' +
   '<li>!数字：そのNPCから2マス以内の罠の数 ／ ①②③：勇者の予報 ／ 丸の数字：行動の順番</li>' +

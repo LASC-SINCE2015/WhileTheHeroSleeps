@@ -50,12 +50,18 @@ function titleScreen() {
       '<p>電源を切ったあとのRPGで、NPCと魔王軍が勇者を奪い合う。</p>' +
       '<div class="lineup">' + ['mina', 'rico', 'lulu', 'hero', 'dogma', 'mimic', 'velg']
         .map((id) => pieceImg(id, id === 'hero' ? '勇者' : R.CHARS[id].name)).join('') + '</div>' +
+      '<details class="legend howto"' + (seen() ? '' : ' open') + '><summary>遊び方（30秒）</summary><ul>' +
+      '<li>勇者は自分では動けない。毎ターン1マス、<b>視界5マス以内で一番近い「光るもの」</b>（回復弁当・宝箱・セーブの光・扉）へ勝手に歩く。何もなければ扉へ向かう</li>' +
+      '<li>NPC側の勝ち：勇者が扉に着く。魔王軍の勝ち：勇者のHPが0になる。40ターンで引き分け</li>' +
+      '<li>毎ターン、両陣営が同時に作戦を立てる。NPC側が先に動き、魔王軍はそのあとに動く</li>' +
+      '<li>NPC側は回復や宝箱で釣って扉へ導く。魔王軍は伏せた罠や偽の宝箱で削る</li></ul></details>' +
       '<h2>1人で遊ぶ（相手はCPU）</h2>' + solo('npc', 'ミナ・リコ・ルル。勇者を扉まで届ける') +
       solo('demon', 'ドグマ・ミミック・ヴェルグ。勇者のHPを0にする') +
       '<h2>2人で遊ぶ</h2>' + button('new', '2人で対戦する<small>1台の端末を交互に使います</small>', { cls: 'big main' }) +
       '<p class="note">キャラは固定です。</p>' +
       '<p class="version">ver ' + CONFIG.VERSION + '</p></section>',
     onAct: (act, data) => {
+      markSeen();
       match = createMatch();
       if (act === 'solo') {
         cpu = createCpu(other(data.role));
@@ -69,6 +75,10 @@ function titleScreen() {
     }
   };
 }
+
+// 遊び方の説明は、はじめて遊ぶときだけ開いておく
+const seen = () => { try { return localStorage.getItem('wths-seen') === '1'; } catch (e) { return false; } };
+const markSeen = () => { try { localStorage.setItem('wths-seen', '1'); } catch (e) { /* 保存できなくてもよい */ } };
 
 // 端末を渡す画面。相手の情報が見えないように、間に必ずはさむ
 function handoff(role, message, next) {
@@ -273,11 +283,19 @@ function endScreen() {
     time: () => 'day',
     render: () => '<section class="end"><h2>' + title + (outcome ? '<small>' + outcome + '</small>' : '') + '</h2><p>' + line + '</p><h3>答え合わせ</h3>' +
       '<p class="note">伏せられた罠の全部です。絵の右の数字は伏せたターン（0は開始前）。</p>' +
-      '<div class="board">' + boardHtml({ ...view, traps: {}, snares: [] }, { history }) + '</div>' +
+      '<div class="board">' + boardHtml({ ...view, traps: {}, snares: [] }, { history }) + '</div>' + snareHtml(view.snareHistory) +
       '<details><summary>できごとの記録</summary><ol class="log">' + view.log.map((e) => '<li>[' + e.turn + '] ' + e.text + '</li>').join('') + '</ol></details>' +
       '<div class="actions two">' + button('record', '記録をコピー') + button('savelog', '記録を保存') + '</div>' + button('title', 'タイトルへ', { cls: 'big main' }) + '</section>',
     onAct: () => { match = null; cpu = null; show(titleScreen()); return false; }
   };
+}
+
+// 足止め縄の答え合わせ（魔王軍には見えなかったもの）
+function snareHtml(list = []) {
+  if (!list.length) return '<p class="note">足止め縄は、仕掛けられませんでした。</p>';
+  const hit = list.filter((x) => x.hit).length;
+  return '<h3>足止め縄</h3><p class="note">魔王軍には見えなかった縄です。仕掛けた数 ' + list.length + '、かかった数 ' + hit + '。</p>' +
+    '<ul class="log">' + list.map((x) => '<li>' + R.label(R.parseKey(x.k)) + '（' + x.turn + 'ターン目に仕掛け）' + (x.hit ? '：魔王軍がかかった' : '：かからず') + '</li>').join('') + '</ul>';
 }
 
 // 解析用の記録をコピーする。コピーできない端末では、選択できる欄に出す

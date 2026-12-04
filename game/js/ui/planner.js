@@ -140,6 +140,16 @@ export function createPlanner(view, role) {
     return name + '：することを選んでください';
   }
 
+  // 魔王軍の能力は、NPC が動いたあとに実行される。相手の動き次第で不発になりそうなときに知らせる
+  function riskText() {
+    const a = role === 'demon' ? ability() : null;
+    if (!a) return '';
+    const npcs = view.chars.filter((c) => R.CHARS[c.id].side === 'npc');
+    if (a.kind === 'interfere' && a.target) return '相手が動くと、隣にいなくなって不発になることがあります。';
+    const reach = a.cell && npcs.some((c) => !c.rest && !c.rooted && R.dist(c.pos, a.cell) <= R.CHARS[c.id].move);
+    return reach ? '指定したマスは、NPCが先に動いて入ってくると、置けずに不発になります。' : '';
+  }
+
   function actionsHtml() {
     if (!selected) return '';
     const c = R.charById(view, selected);
@@ -190,6 +200,7 @@ export function createPlanner(view, role) {
     }) + '</div>';
     out += '<p class="hint">' + hint() + '</p>';
     if (notice) out += '<p class="hint warn">' + notice + '</p>';
+    if (riskText()) out += '<p class="hint warn">⚠ ' + riskText() + '</p>';
 
     out += '<div class="tabs">' + team.map((c) => {
       const state = c.rest ? '休み' : warped(c.id) && moveIndex(c.id) < 0 ? 'ワープ' : moveDecided(c) ? '決定' : '未指定';

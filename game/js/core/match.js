@@ -12,6 +12,8 @@ export function createMatch() {
     plans: { npc: null, demon: null },
     // 試合後の答え合わせに使う、伏せられた罠の一覧
     trapHistory: [],
+    // 足止め縄の答え合わせ用。{ k, turn, hit }
+    snareHistory: [],
     frames: [],
     // 解析用の記録。ターンごとの作戦・出来事・盤の要約
     record: []
@@ -82,10 +84,18 @@ export function submitPlan(match, role, ops, random = Math.random) {
   // 盤を変えずに、時間帯だけが移る場面
   const sky = (time, text, view) => frames.push({ turn, time, text, cells: [], view });
   let dawned = false;
+  const seenSnares = new Set(state.snares);
+  const snareLog = match.snareHistory;
   const events = R.resolve(state, match.plans, random, (event, now) => {
     if (event.day && !dawned) {
       dawned = true;
       sky('dawn', '白々と夜が明ける。NPCたちは岩の張りぼてに隠れ、勇者が目を覚ました', frames[frames.length - 1].view);
+    }
+    for (const k of now.snares) if (!seenSnares.has(k)) { seenSnares.add(k); snareLog.push({ k, turn, hit: false }); }
+    if (event.text.includes('足止め縄にかかった')) {
+      // 発動した縄は盤から消えるので、記録に残っていて盤にない縄がそれ
+      const gone = snareLog.find((x) => !x.hit && !now.snares.includes(x.k));
+      if (gone) gone.hit = true;
     }
     frames.push({
       turn: event.turn, time: event.day ? 'day' : 'night', text: event.text, cells: event.cells, cutin: event.cutin,
@@ -121,7 +131,10 @@ export function getView(match, role) {
     demon: Boolean(match.state.phase === 'setup' ? match.setups.demon : match.plans.demon)
   };
   // 答え合わせは、決着してから
-  if (match.state.phase === 'end') view.trapHistory = match.trapHistory.slice();
+  if (match.state.phase === 'end') {
+    view.trapHistory = match.trapHistory.slice();
+    view.snareHistory = match.snareHistory.slice();
+  }
   return view;
 }
 
