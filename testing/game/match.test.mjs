@@ -1,7 +1,7 @@
 // 本体の対戦管理の試験。実行：node testing/game/match.test.mjs
 import assert from 'node:assert';
 import * as R from '../../game/js/core/rules.js';
-import { createMatch, submitSetup, submitPlan, getView } from '../../game/js/core/match.js';
+import { createMatch, submitSetup, submitPlan, getView, exportRecord } from '../../game/js/core/match.js';
 import { createCpu } from '../../game/js/core/cpu.js';
 
 const at = (name) => ({ x: R.COLS.indexOf(name[0]), y: Number(name.slice(1)) - 1 });
@@ -373,6 +373,12 @@ test('CPU同士で対戦すると、作戦はすべて受け付けられて決�
       }
     }
     assert.ok(m.state.winner);
+    const text = exportRecord(m);
+    const rec = JSON.parse(text);
+    assert.strictEqual(rec.turns.length, m.turns.length);
+    assert.strictEqual(rec.winner, m.state.winner);
+    assert.ok(!text.includes('"x"'), '座標は "x,y" の文字列にする');
+    assert.ok(text.length < 30000, '記録は短くする: ' + text.length);
   }
 });
 

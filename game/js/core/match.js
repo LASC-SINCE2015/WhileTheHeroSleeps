@@ -12,7 +12,9 @@ export function createMatch() {
     plans: { npc: null, demon: null },
     // 試合後の答え合わせに使う、伏せられた罠の一覧
     trapHistory: [],
-    frames: []
+    frames: [],
+    // 試合の記録（書き出し用）。ターンごとの作戦・出来事・結果
+    turns: []
   };
 }
 
@@ -96,6 +98,10 @@ export function submitPlan(match, role, ops, random = Math.random) {
     if (!before.includes(k)) match.trapHistory.push({ k, type, turn: frames[0].turn });
   }
   match.frames = frames;
+  match.turns.push({
+    turn, plans: { npc: match.plans.npc.ops, demon: match.plans.demon.ops },
+    log: frames.slice(1).map((f) => f.text), after: { ...snapshot(state), winner: state.winner || null }
+  });
   match.plans = { npc: null, demon: null };
   return { ok: true, resolved: true, events };
 }
@@ -110,4 +116,42 @@ export function getView(match, role) {
   // 答え合わせは、決着してから
   if (match.state.phase === 'end') view.trapHistory = match.trapHistory.slice();
   return view;
+}
+
+// 記録用の盤の写し。座標は "x,y" にそろえる
+const at = (p) => p.x + ',' + p.y;
+function snapshot(state) {
+  return {
+    hp: state.hp,
+    hero: at(state.hero.pos),
+    // 休みのキャラは末尾に * を付ける
+    chars: state.chars.map((c) => c.id + '@' + at(c.pos) + (c.rest ? '*' : '')),
+    walls: Object.entries(state.walls || {}).map(([k, v]) => k + ':' + (v.side || v)),
+    items: Object.entries(state.items || {}).map(([k, v]) => k + ':' + (v.type || v))
+  };
+}
+
+// 記録を短い JSON にして返す。座標は "x,y"、1 ターンを 1 行にする。伏せた罠も入るので、決着してから使う。
+export function exportRecord(match) {
+  const cell = (v) => {
+    if (Array.isArray(v)) return v.map(cell);
+    if (v && typeof v === 'object') {
+      if (Number.isInteger(v.x) && Number.isInteger(v.y) && Object.keys(v).length === 2) return at(v);
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cell(x)]));
+    }
+    return v;
+  };
+  const { state } = match;
+  const head = {
+    game: 'while-the-hero-sleeps', turn: state.turn, phase: state.phase, winner: state.winner || null,
+    setups: ROLES.map((role) => {
+      const s = match.setups[role];
+      const out = { role, chars: s.chars.map((c) => c.id + '@' + at(c.pos)) };
+      if (role === 'demon') out.traps = Object.entries(s.traps).map(([k, t]) => k + ':' + t);
+      return out;
+    })
+  };
+  const lines = match.turns.map((t) => '  ' + JSON.stringify(cell(t)));
+  const top = JSON.stringify(head).slice(0, -1);
+  return top + ',\n "turns": [\n' + lines.join(',\n') + '\n ]}';
 }

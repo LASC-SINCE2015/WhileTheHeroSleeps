@@ -1,7 +1,7 @@
 // 画面の切り替え。1 人で CPU と遊ぶか、1 台の端末を 2 人で交互に使う。
 // 試合の中身は match.js が持ち、画面には getView / viewFor の結果だけを渡す。
 import * as R from '../core/rules.js';
-import { createMatch, submitSetup, submitPlan, getView } from '../core/match.js';
+import { createMatch, submitSetup, submitPlan, getView, exportRecord } from '../core/match.js';
 import { viewFor } from '../core/view.js';
 import { createCpu } from '../core/cpu.js';
 import { CONFIG } from '../config.js';
@@ -274,9 +274,26 @@ function endScreen() {
       '<p class="note">伏せられた罠の全部です。絵の右の数字は伏せたターン（0は開始前）。</p>' +
       '<div class="board">' + boardHtml({ ...view, traps: {}, snares: [] }, { history }) + '</div>' +
       '<details><summary>できごとの記録</summary><ol class="log">' + view.log.map((e) => '<li>[' + e.turn + '] ' + e.text + '</li>').join('') + '</ol></details>' +
+      '<div class="actions two">' + button('copylog', '記録をコピー') + button('savelog', '記録を保存') + '</div>' +
       button('title', 'タイトルへ', { cls: 'big main' }) + '</section>',
-    onAct: () => { match = null; cpu = null; show(titleScreen()); return false; }
+    onAct: (act) => {
+      if (act === 'copylog' || act === 'savelog') { shareRecord(act); return false; } match = null; cpu = null; show(titleScreen()); return false; }
   };
+}
+
+// 試合の記録を、コピーまたはファイルにする（長いので、貼り付けより保存のほうが確実）
+function shareRecord(act) {
+  const text = exportRecord(match);
+  const flash = (label) => { const b = root.querySelector('[data-act="' + act + '"]'); if (b) { const old = b.textContent; b.textContent = label; setTimeout(() => { b.textContent = old; }, 1500); } };
+  if (act === 'savelog') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = 'while-the-hero-sleeps-log.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    flash('保存しました');
+  } else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => flash('コピーしました'), () => flash('コピーできません'));
+  else flash('コピーできません');
 }
 
 root.addEventListener('click', (e) => {
