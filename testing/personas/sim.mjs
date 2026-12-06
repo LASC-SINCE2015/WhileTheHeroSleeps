@@ -13,13 +13,13 @@ import { createCpu } from '../../game/js/core/cpu.js';
 
 const GAMES = Number(process.argv[2] || 5);
 let seed = Number(process.argv[3] || 1);
-const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+export const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const pick = (list) => list[Math.floor(rnd() * list.length)];
 
 // ---------- ペルソナ ----------
 // 学び（lesson）は、試合の出来事を見て増える。増えるほど先読みが深く、迷いが減る。
-const PERSONAS = [
+export const PERSONAS = [
   { id: 'kana', side: 'npc', name: 'カナ（24・RPG好きの会社員）',
     desc: 'ドラクエ世代。世界観に惹かれて始めた。ルールは読まずに触る。回復系の能力を撃ちたがる',
     habit: { spendEager: true, ignoreSnare: true }, patience: 14 },
@@ -41,7 +41,7 @@ const PERSONAS = [
 ];
 
 // 試合の出来事から学ぶ。戻り値は、新しく覚えた lesson の文章
-const LESSONS = {
+export const LESSONS = {
   npc: [
     ['chases', '勇者は光る物（弁当・宝箱・セーブの光）に釣られて動く', (g) => g.heroFollowedItem],
     ['hpMatters', '勇者のHPは削られる。回復を置く意味がある（偽宝箱・罠で減る）', (g) => g.heroLostHp],
@@ -120,7 +120,7 @@ function abilityOptions(view, side) {
   return list;
 }
 
-function planFor(persona, view, side) {
+export function planFor(persona, view, side) {
   const P = params(persona);
   const sign = side === 'npc' ? 1 : -1;
   const L = persona.lessons;
@@ -187,7 +187,7 @@ function planFor(persona, view, side) {
 }
 
 // 試合前の準備。罠は、初心者は盤全体にばらまき、「勇者は中央の列を通る」と学ぶと中央に寄せる
-function setupFor(persona, side) {
+export function setupFor(persona, side) {
   const draft = R.newGame();
   draft.chars = draft.chars.filter((c) => R.CHARS[c.id].side === side);
   for (const c of draft.chars) {
@@ -263,52 +263,57 @@ function playGame(persona) {
   };
 }
 
-// ---------- 学習と集計 ----------
-const out = { games: GAMES, personas: [] };
-for (const base of PERSONAS) {
-  const persona = { ...base, lessons: new Set() };
-  const history = [];
-  for (let g = 1; g <= GAMES; g++) {
-    const known = [...persona.lessons];
-    const game = playGame(persona);
-    const learned = [];
-    for (const [id, text, test] of LESSONS[persona.side]) {
-      if (!persona.lessons.has(id) && test(game.stats)) { persona.lessons.add(id); learned.push(text); }
+function main() {
+  // ---------- 学習と集計 ----------
+  const out = { games: GAMES, personas: [] };
+  for (const base of PERSONAS) {
+    const persona = { ...base, lessons: new Set() };
+    const history = [];
+    for (let g = 1; g <= GAMES; g++) {
+      const known = [...persona.lessons];
+      const game = playGame(persona);
+      const learned = [];
+      for (const [id, text, test] of LESSONS[persona.side]) {
+        if (!persona.lessons.has(id) && test(game.stats)) { persona.lessons.add(id); learned.push(text); }
+      }
+      const won = game.winner === persona.side ? '勝ち' : game.winner === 'draw' ? '引き分け' : '負け';
+      history.push({
+        game: g, result: won, winner: game.winner, turns: game.turns, hpEnd: game.hpEnd, known, learned,
+        stats: { ...game.stats, hpByTurn: game.stats.hpByTurn }, first50: game.first50,
+        sampleLog: game.record.slice(0, 3).map((t) => t.turn + ': ' + t.log.join(' / '))
+      });
     }
-    const won = game.winner === persona.side ? '勝ち' : game.winner === 'draw' ? '引き分け' : '負け';
-    history.push({
-      game: g, result: won, winner: game.winner, turns: game.turns, hpEnd: game.hpEnd, known, learned,
-      stats: { ...game.stats, hpByTurn: game.stats.hpByTurn }, first50: game.first50,
-      sampleLog: game.record.slice(0, 3).map((t) => t.turn + ': ' + t.log.join(' / '))
-    });
+    out.personas.push({ id: persona.id, side: persona.side, name: persona.name, desc: persona.desc, history });
   }
-  out.personas.push({ id: persona.id, side: persona.side, name: persona.name, desc: persona.desc, history });
+
+  // 参考：同じ人数で、熟練（lesson を全部覚えた状態）の勝率も測る
+  const expert = {};
+  for (const base of PERSONAS) {
+    const ids = LESSONS[base.side].map((l) => l[0]);
+    const persona = { ...base, lessons: new Set(ids) };
+    let wins = 0, draws = 0, turns = 0;
+    const N = 12;
+    for (let i = 0; i < N; i++) {
+      const g = playGame(persona);
+      if (g.winner === base.side) wins++;
+      else if (g.winner === 'draw') draws++;
+      turns += g.turns;
+    }
+    expert[base.id] = { wins, draws, games: N, avgTurns: +(turns / N).toFixed(1) };
+  }
+  out.expert = expert;
+
+  fs.mkdirSync(new URL('./out/', import.meta.url), { recursive: true });
+  fs.writeFileSync(new URL('./out/sim-result.json', import.meta.url), JSON.stringify(out, null, 1));
+  for (const p of out.personas) {
+    console.log('\n■ ' + p.name);
+    for (const h of p.history) {
+      console.log(`  ${h.game}戦目 ${h.result}（${h.winner}、${h.turns}T、HP${h.hpEnd}）休み${h.stats.myRests} 不発${h.stats.myFails} 縄${h.stats.snareHit} 回復${h.stats.healed} 偽箱${h.stats.fakeOpened} 能力未使用T${h.stats.idleAbilityTurns}`);
+      for (const l of h.learned) console.log('     学び：' + l);
+    }
+  }
+  console.log('\n熟練時の成績', JSON.stringify(expert));
 }
 
-// 参考：同じ人数で、熟練（lesson を全部覚えた状態）の勝率も測る
-const expert = {};
-for (const base of PERSONAS) {
-  const ids = LESSONS[base.side].map((l) => l[0]);
-  const persona = { ...base, lessons: new Set(ids) };
-  let wins = 0, draws = 0, turns = 0;
-  const N = 12;
-  for (let i = 0; i < N; i++) {
-    const g = playGame(persona);
-    if (g.winner === base.side) wins++;
-    else if (g.winner === 'draw') draws++;
-    turns += g.turns;
-  }
-  expert[base.id] = { wins, draws, games: N, avgTurns: +(turns / N).toFixed(1) };
-}
-out.expert = expert;
-
-fs.mkdirSync(new URL('./out/', import.meta.url), { recursive: true });
-fs.writeFileSync(new URL('./out/sim-result.json', import.meta.url), JSON.stringify(out, null, 1));
-for (const p of out.personas) {
-  console.log('\n■ ' + p.name);
-  for (const h of p.history) {
-    console.log(`  ${h.game}戦目 ${h.result}（${h.winner}、${h.turns}T、HP${h.hpEnd}）休み${h.stats.myRests} 不発${h.stats.myFails} 縄${h.stats.snareHit} 回復${h.stats.healed} 偽箱${h.stats.fakeOpened} 能力未使用T${h.stats.idleAbilityTurns}`);
-    for (const l of h.learned) console.log('     学び：' + l);
-  }
-}
-console.log('\n熟練時の成績', JSON.stringify(expert));
+import { pathToFileURL } from 'node:url';
+if (import.meta.url === pathToFileURL(process.argv[1]).href) main();
