@@ -1,10 +1,10 @@
 // ゲームのルール。画面や通信には依存しない（ブラウザでも、サーバーでも同じものを使う）。
 // ルールの説明は spec/01_overview.md を参照。
 
-const SIZE = 10;
+const SIZE = 8;
 const COLS = 'ABCDEFGHIJ';
-const ENTRANCE = { x: 4, y: 0 };
-const DOOR = { x: 4, y: 9 };
+const ENTRANCE = { x: 3, y: 0 };
+const DOOR = { x: 3, y: SIZE - 1 };
 // 上 → 右 → 左 → 下（上は扉の側）
 const DIRS = [{ x: 0, y: 1 }, { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: -1 }];
 const TRAP_POINTS = 12;
@@ -75,7 +75,7 @@ const noEntry = (p) => dist(p, ENTRANCE) <= 1 || dist(p, DOOR) <= 1;
 
 function newGame() {
   // 何もしないと勇者が通る E 列は空けておく
-  const start = { mina: [2, 2], rico: [3, 2], lulu: [6, 2], dogma: [2, 7], mimic: [5, 7], velg: [6, 7] };
+  const start = { mina: [1, 2], rico: [2, 2], lulu: [5, 2], dogma: [1, 5], mimic: [4, 5], velg: [5, 5] };
   return {
     phase: 'setup',
     turn: 1,
@@ -158,7 +158,7 @@ function randomTraps(s, random = Math.random) {
   s.traps = {};
   const types = ['hole', 'encounter', 'dummy'];
   for (let i = 0; i < 500 && trapCost(s) < TRAP_POINTS; i++) {
-    const p = { x: 1 + Math.floor(random() * 8), y: 2 + Math.floor(random() * 7) };
+    const p = { x: Math.floor(random() * SIZE), y: 2 + Math.floor(random() * (SIZE - 3)) };
     if (s.traps[key(p)]) continue;
     toggleSetupTrap(s, p, types[Math.floor(random() * types.length)]);
   }
@@ -166,7 +166,7 @@ function randomTraps(s, random = Math.random) {
 
 function canSetChar(s, id, p) {
   if (!inBoard(p) || noEntry(p) || charAt(s, p)) return false;
-  return CHARS[id].side === 'npc' ? p.y <= 2 : p.y >= 7;
+  return CHARS[id].side === 'npc' ? p.y <= 2 : p.y >= SIZE - 3;
 }
 
 function start(s) {

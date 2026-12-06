@@ -51,7 +51,7 @@ button.side-pick.demon { background: var(--demon); border-color: var(--demon); }
 .hint { background: var(--panel); border-radius: 6px; padding: 5px 8px; font-size: 12px; margin: 6px 0; }
 .hint.warn { background: #6b2a2a; font-weight: bold; }
 
-.board { display: grid; grid-template-columns: repeat(10, 1fr); background: url("../assets/stage/cave_floor.webp") center / cover; border: 3px solid #2b231c; border-radius: 6px; box-shadow: 0 4px 18px rgba(0, 0, 0, .6); margin: 4px 0; overflow: hidden; position: relative; }
+.board { display: grid; grid-template-columns: repeat(8, 1fr); background: url("../assets/stage/cave_floor.webp") center / cover; border: 3px solid #2b231c; border-radius: 6px; box-shadow: 0 4px 18px rgba(0, 0, 0, .6); margin: 4px 0; overflow: hidden; position: relative; }
 .walker { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
 .walker .token img { transform-origin: 50% 90%; }
 .cell { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-right: 1px solid rgba(40, 28, 18, .35); border-bottom: 1px solid rgba(40, 28, 18, .35); border-radius: 0; background: transparent; color: #222; overflow: hidden; display: flex; align-items: center; justify-content: center; }

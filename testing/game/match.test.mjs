@@ -4,7 +4,11 @@ import * as R from '../../game/js/core/rules.js';
 import { createMatch, submitSetup, submitPlan, getView, exportRecord } from '../../game/js/core/match.js';
 import { createCpu } from '../../game/js/core/cpu.js';
 
-const at = (name) => ({ x: R.COLS.indexOf(name[0]), y: Number(name.slice(1)) - 1 });
+// 10×10 の時代の名前で書かれた試験を、8×8 に読み替える（中央の列は E→D、上の段は 2 段つめる）
+const at = (name) => {
+  const row = Number(name.slice(1));
+  return { x: Math.max(0, R.COLS.indexOf(name[0]) - 1), y: (row >= 6 ? row - 2 : row) - 1 };
+};
 const NPC_POS = { mina: at('C3'), rico: at('D3'), lulu: at('G3') };
 const DEMON_POS = { dogma: at('C8'), mimic: at('F8'), velg: at('G8') };
 const TRAPS = [{ pos: at('E4'), type: 'hole' }, { pos: at('B6'), type: 'dummy' }];
@@ -17,10 +21,17 @@ function started() {
 }
 
 let count = 0;
+const L = (name) => R.label(at(name));
+const failed = [];
 function test(name, fn) {
-  fn();
-  count++;
-  console.log('OK  ' + name);
+  try {
+    fn();
+    count++;
+    console.log('OK  ' + name);
+  } catch (e) {
+    failed.push(name);
+    console.log('NG  ' + name + '\n      ' + String(e.message).split('\n').slice(0, 3).join(' ').slice(0, 160));
+  }
 }
 
 test('2人の準備がそろうと始まる。準備中は相手の置き方が見えない', () => {
@@ -126,7 +137,7 @@ test('勇者向けの罠はNPCのキャラに効かない。止まらず、休�
   R.charById(m.state, 'lulu').pos = at('H5');
   submitPlan(m, 'npc', [{ type: 'move', id: 'mina', path: [at('B3')] }, { type: 'move', id: 'rico', path: [at('D4'), at('D5')] }]);
   submitPlan(m, 'demon', [], () => 0);
-  assert.strictEqual(R.label(R.charById(m.state, 'rico').pos), 'D5');
+  assert.strictEqual(R.label(R.charById(m.state, 'rico').pos), L('D5'));
   assert.ok(!R.charById(m.state, 'mina').rest);
   assert.ok(!R.charById(m.state, 'rico').rest);
   assert.strictEqual(m.state.traps[R.key(at('B3'))], 'hole');
@@ -150,27 +161,27 @@ test('弁当や光は、勇者がいなければ通ったマスにも置ける�
       submitPlan(m, 'npc', []);
       submitPlan(m, 'demon', [], () => 0);
     }
-    assert.strictEqual(R.label(m.state.hero.pos), 'E3');
+    assert.strictEqual(R.label(m.state.hero.pos), L('E3'));
     m.state.hp = 40;
     R.charById(m.state, actor).pos = at('D2');
     const cells = R.targetCells(m.state, actor, 'support').map(R.label);
-    assert.ok(cells.includes('E2'));
-    assert.ok(!R.targetCells(m.state, actor, 'support', at('D3')).map(R.label).includes('E3'), '勇者がいるマス');
+    assert.ok(cells.includes(L('E2')));
+    assert.ok(!R.targetCells(m.state, actor, 'support', at('D3')).map(R.label).includes(L('E3')), '勇者がいるマス');
     assert.ok(submitPlan(m, 'npc', [{ type: 'ability', action: { actor, kind: 'support', cell: at('E2') } }]).ok);
     submitPlan(m, 'demon', [], () => 0);
-    assert.strictEqual(R.label(m.state.hero.pos), 'E2');
+    assert.strictEqual(R.label(m.state.hero.pos), L('E2'));
     assert.strictEqual(m.state.hp, 40 + hp);
   }
   const t = started();
   R.charById(t.state, 'dogma').pos = at('B7');
   t.state.hero.visited.push(R.key(at('B8')));
-  assert.ok(R.targetCells(t.state, 'dogma', 'support').map(R.label).includes('B8'), '罠も置ける');
+  assert.ok(R.targetCells(t.state, 'dogma', 'support').map(R.label).includes(L('B8')), '罠も置ける');
 });
 
 test('能力を使った出来事には、使ったキャラが付く。移動には付かない', () => {
   const m = started();
   R.charById(m.state, 'mina').pos = at('B3');
-  submitPlan(m, 'npc', [{ type: 'ability', action: { actor: 'mina', kind: 'support', cell: at('B4') } }, { type: 'move', id: 'mina', path: [at('A3')] }]);
+  submitPlan(m, 'npc', [{ type: 'ability', action: { actor: 'mina', kind: 'support', cell: at('B4') } }, { type: 'move', id: 'mina', path: [at('C3')] }]);
   submitPlan(m, 'demon', [], () => 0);
   assert.deepStrictEqual(m.frames.filter((f) => f.cutin).map((f) => f.cutin), ['mina']);
   assert.ok(m.frames.find((f) => f.cutin).text.includes('回復弁当を置いた'));
@@ -275,8 +286,9 @@ const buildWalls = (s, names) => names.forEach((n) => s.walls.push({ k: R.key(at
 
 test('勇者は袋小路に入らず、壁をよけた最短の道を進む', () => {
   const route = heroRoute((s) => buildWalls(s, ['D4', 'D5', 'D6', 'E6', 'F6', 'F5', 'F4']));
-  assert.strictEqual(route.length, 13, route.join(' '));
-  assert.ok(!route.includes('E4'), route.join(' '));
+  // 8×8：まっすぐなら 7 歩、壁の迂回で 4 歩増える（10×10 では 9 + 4 = 13）
+  assert.strictEqual(route.length, 11, route.join(' '));
+  assert.ok(!route.includes(L('E4')), route.join(' '));
 });
 
 test('目標は歩く道のりで選ぶ。壁の向こうの宝箱は、直線で近くても、遠いうちは目指さない', () => {
@@ -297,10 +309,10 @@ test('経路は動く直前の盤で決める。同じターンに作られた�
   m.state.hero.path = [at('E1'), at('E2'), at('E3')];
   m.state.hero.visited = m.state.hero.path.map(R.key);
   R.charById(m.state, 'dogma').pos = at('D4');
-  assert.strictEqual(R.label(R.heroIntent(m.state).to), 'E4');
+  assert.strictEqual(R.label(R.heroIntent(m.state).to), L('E4'));
   assert.ok(submitPlan(m, 'npc', []).ok);
   assert.ok(submitPlan(m, 'demon', [{ type: 'ability', action: { actor: 'dogma', kind: 'wall', cell: at('E4') } }]).ok);
-  assert.strictEqual(R.label(m.state.hero.pos), 'F3');
+  assert.strictEqual(R.label(m.state.hero.pos), L('F3'));
 });
 
 test('キャラが1体ふさぐだけなら横へよける。大回りでも待たず、場所も入れ替えない', () => {
@@ -317,8 +329,8 @@ test('キャラが1体ふさぐだけなら横へよける。大回りでも待�
     const before = R.label(far.hero.pos);
     R.resolve(far, {}, () => 0);
     assert.notStrictEqual(R.label(far.hero.pos), before, '待たずに必ず動く');
-    assert.notStrictEqual(R.label(far.hero.pos), 'E3', 'キャラのマスには入らない');
-    assert.strictEqual(R.label(R.charById(far, 'mina').pos), 'E3', '場所を入れ替えない');
+    assert.notStrictEqual(R.label(far.hero.pos), L('E3'), 'キャラのマスには入らない');
+    assert.strictEqual(R.label(R.charById(far, 'mina').pos), L('E3'), '場所を入れ替えない');
   }
 });
 
@@ -432,9 +444,13 @@ test('足止め縄の答え合わせ：仕掛けた縄とかかった縄を、�
   assert.ok(submitPlan(m, 'npc', [{ type: 'ability', action: { actor: 'mina', kind: 'snare', cell: at('C4') } }]).ok);
   submitPlan(m, 'demon', []);
   assert.strictEqual(getView(m, 'public').snareHistory, undefined);
-  assert.deepStrictEqual(m.snareHistory.map((x) => [x.k, x.hit]), [['2,3', false]]);
+  assert.deepStrictEqual(m.snareHistory.map((x) => [x.k, x.hit]), [[R.key(at('C4')), false]]);
   m.state.phase = 'end';
   assert.strictEqual(getView(m, 'npc').snareHistory.length, 1);
 });
 
+if (failed.length) {
+  console.log(count + ' 件成功、' + failed.length + ' 件失敗');
+  process.exit(1);
+}
 console.log(count + ' 件すべて成功');

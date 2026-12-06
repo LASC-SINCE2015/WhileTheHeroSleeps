@@ -196,7 +196,7 @@ function chooseTraps(draft, random) {
       if (!R.canSetTrap(draft, p)) continue;
       const side = Math.abs(x - R.DOOR.x);
       const weight = [10, 6, 3, 1, 0.3, 0.1][side] ?? 0.1;
-      cells.push({ p, weight: y >= 8 ? weight * 1.5 : weight });
+      cells.push({ p, weight: y >= R.SIZE - 2 ? weight * 1.5 : weight });
     }
   }
   const pickCell = () => {

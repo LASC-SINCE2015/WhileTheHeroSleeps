@@ -113,7 +113,7 @@ function setupScreen(role) {
       board.sense = {};
       let html = '<h2 class="side ' + role + '">' + R.SIDE_NAME[role] + 'の準備</h2>';
       html += '<div class="board time-night">' + boardHtml(board, { marks, selected, time: 'night' }) + '</div>';
-      html += '<p class="hint">' + (role === 'demon' ? '罠を選んでマスをタップ（もう一度で取り消し）。キャラは8〜10段目で動かせます。'
+      html += '<p class="hint">' + (role === 'demon' ? '罠を選んでマスをタップ（もう一度で取り消し）。キャラは6〜8段目で動かせます。'
         : 'キャラを選んで、1〜3段目の緑のマスをタップすると移動できます。このままでも始められます。') + '</p>';
       if (notice) html += '<p class="hint warn">' + notice + '</p>';
       if (role === 'demon') {
