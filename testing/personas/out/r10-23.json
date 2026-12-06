@@ -1,0 +1,1284 @@
+{
+ "N": 6,
+ "games": [
+  {
+   "npc": "kana",
+   "demon": "ren",
+   "g": 1,
+   "winner": "draw",
+   "turns": 40,
+   "hp": 100,
+   "firstHalf": null,
+   "rests": [
+    14,
+    7
+   ],
+   "fails": [
+    2,
+    6
+   ],
+   "learned": {
+    "kana": [
+     "勇者は光る物（弁当・宝箱・セーブの光）に釣られて動く",
+     "勇者のHPは削られる。回復を置く意味がある（偽宝箱・罠で減る）",
+     "魔王軍の隣にいると休みにされる。離れて動くべき",
+     "足止め縄は無限に置けて、魔王軍の動きを止められる",
+     "リコが通ったマスの罠は見える。リコを勇者の進路の先に送る"
+    ],
+    "ren": [
+     "勇者は光る物に釣られる。偽宝箱は誘導にも使える",
+     "勇者に隣接すると攻撃されて休みになる。近づきすぎない",
+     "勇者は扉に向かってほぼ一直線に進む。罠は中央の列に置く",
+     "NPCが先に動くので、置く先を読む必要がある",
+     "HPを削るにはバグ穴が効く。罠ポイント12の配分を考える"
+    ]
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "ren",
+   "g": 2,
+   "winner": "demon",
+   "turns": 40,
+   "hp": 0,
+   "firstHalf": 13,
+   "rests": [
+    8,
+    16
+   ],
+   "fails": [
+    1,
+    3
+   ],
+   "learned": {
+    "kana": [],
+    "ren": []
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "ren",
+   "g": 3,
+   "winner": "demon",
+   "turns": 22,
+   "hp": 0,
+   "firstHalf": 16,
+   "rests": [
+    5,
+    8
+   ],
+   "fails": [
+    0,
+    0
+   ],
+   "learned": {
+    "kana": [],
+    "ren": []
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "ren",
+   "g": 4,
+   "winner": "npc",
+   "turns": 29,
+   "hp": 20,
+   "firstHalf": 5,
+   "rests": [
+    10,
+    9
+   ],
+   "fails": [
+    0,
+    3
+   ],
+   "learned": {
+    "kana": [],
+    "ren": []
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "ren",
+   "g": 5,
+   "winner": "demon",
+   "turns": 35,
+   "hp": 0,
+   "firstHalf": 13,
+   "rests": [
+    8,
+    9
+   ],
+   "fails": [
+    0,
+    1
+   ],
+   "learned": {
+    "kana": [],
+    "ren": []
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "ren",
+   "g": 6,
+   "winner": "demon",
+   "turns": 15,
+   "hp": 0,
+   "firstHalf": 9,
+   "rests": [
+    0,
+    6
+   ],
+   "fails": [
+    0,
+    0
+   ],
+   "learned": {
+    "kana": [],
+    "ren": []
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "saki",
+   "g": 1,
+   "winner": "npc",
+   "turns": 25,
+   "hp": 40,
+   "firstHalf": 22,
+   "rests": [
+    6,
+    12
+   ],
+   "fails": [
+    1,
+    3
+   ],
+   "learned": {
+    "kana": [],
+    "saki": [
+     "勇者は光る物に釣られる。偽宝箱は誘導にも使える",
+     "勇者に隣接すると攻撃されて休みになる。近づきすぎない",
+     "勇者は扉に向かってほぼ一直線に進む。罠は中央の列に置く",
+     "NPCが先に動くので、置く先を読む必要がある",
+     "HPを削るにはバグ穴が効く。罠ポイント12の配分を考える"
+    ]
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "saki",
+   "g": 2,
+   "winner": "demon",
+   "turns": 8,
+   "hp": 0,
+   "firstHalf": 6,
+   "rests": [
+    0,
+    3
+   ],
+   "fails": [
+    0,
+    0
+   ],
+   "learned": {
+    "kana": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "saki",
+   "g": 3,
+   "winner": "demon",
+   "turns": 40,
+   "hp": 0,
+   "firstHalf": 19,
+   "rests": [
+    13,
+    13
+   ],
+   "fails": [
+    2,
+    6
+   ],
+   "learned": {
+    "kana": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "saki",
+   "g": 4,
+   "winner": "draw",
+   "turns": 40,
+   "hp": 30,
+   "firstHalf": 25,
+   "rests": [
+    12,
+    18
+   ],
+   "fails": [
+    2,
+    4
+   ],
+   "learned": {
+    "kana": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "saki",
+   "g": 5,
+   "winner": "draw",
+   "turns": 40,
+   "hp": 10,
+   "firstHalf": 14,
+   "rests": [
+    12,
+    18
+   ],
+   "fails": [
+    0,
+    3
+   ],
+   "learned": {
+    "kana": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "saki",
+   "g": 6,
+   "winner": "draw",
+   "turns": 40,
+   "hp": 70,
+   "firstHalf": 16,
+   "rests": [
+    7,
+    21
+   ],
+   "fails": [
+    1,
+    3
+   ],
+   "learned": {
+    "kana": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "momo",
+   "g": 1,
+   "winner": "npc",
+   "turns": 9,
+   "hp": 100,
+   "firstHalf": null,
+   "rests": [
+    3,
+    2
+   ],
+   "fails": [
+    0,
+    0
+   ],
+   "learned": {
+    "kana": [],
+    "momo": [
+     "勇者は光る物に釣られる。偽宝箱は誘導にも使える",
+     "勇者に隣接すると攻撃されて休みになる。近づきすぎない",
+     "勇者は扉に向かってほぼ一直線に進む。罠は中央の列に置く"
+    ]
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "momo",
+   "g": 2,
+   "winner": "draw",
+   "turns": 40,
+   "hp": 10,
+   "firstHalf": 19,
+   "rests": [
+    10,
+    16
+   ],
+   "fails": [
+    2,
+    5
+   ],
+   "learned": {
+    "kana": [],
+    "momo": [
+     "NPCが先に動くので、置く先を読む必要がある",
+     "HPを削るにはバグ穴が効く。罠ポイント12の配分を考える"
+    ]
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "momo",
+   "g": 3,
+   "winner": "npc",
+   "turns": 15,
+   "hp": 20,
+   "firstHalf": 13,
+   "rests": [
+    2,
+    6
+   ],
+   "fails": [
+    1,
+    2
+   ],
+   "learned": {
+    "kana": [],
+    "momo": []
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "momo",
+   "g": 4,
+   "winner": "draw",
+   "turns": 40,
+   "hp": 30,
+   "firstHalf": 9,
+   "rests": [
+    6,
+    21
+   ],
+   "fails": [
+    2,
+    4
+   ],
+   "learned": {
+    "kana": [],
+    "momo": []
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "momo",
+   "g": 5,
+   "winner": "npc",
+   "turns": 40,
+   "hp": 90,
+   "firstHalf": 8,
+   "rests": [
+    11,
+    11
+   ],
+   "fails": [
+    1,
+    4
+   ],
+   "learned": {
+    "kana": [],
+    "momo": []
+   }
+  },
+  {
+   "npc": "kana",
+   "demon": "momo",
+   "g": 6,
+   "winner": "npc",
+   "turns": 15,
+   "hp": 40,
+   "firstHalf": 10,
+   "rests": [
+    3,
+    6
+   ],
+   "fails": [
+    0,
+    0
+   ],
+   "learned": {
+    "kana": [],
+    "momo": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "ren",
+   "g": 1,
+   "winner": "demon",
+   "turns": 27,
+   "hp": 0,
+   "firstHalf": 11,
+   "rests": [
+    10,
+    8
+   ],
+   "fails": [
+    0,
+    3
+   ],
+   "learned": {
+    "yuto": [
+     "勇者は光る物（弁当・宝箱・セーブの光）に釣られて動く",
+     "勇者のHPは削られる。回復を置く意味がある（偽宝箱・罠で減る）",
+     "魔王軍の隣にいると休みにされる。離れて動くべき",
+     "足止め縄は無限に置けて、魔王軍の動きを止められる",
+     "リコが通ったマスの罠は見える。リコを勇者の進路の先に送る"
+    ],
+    "ren": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "ren",
+   "g": 2,
+   "winner": "npc",
+   "turns": 35,
+   "hp": 30,
+   "firstHalf": 24,
+   "rests": [
+    12,
+    18
+   ],
+   "fails": [
+    0,
+    4
+   ],
+   "learned": {
+    "yuto": [],
+    "ren": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "ren",
+   "g": 3,
+   "winner": "npc",
+   "turns": 29,
+   "hp": 50,
+   "firstHalf": 15,
+   "rests": [
+    3,
+    14
+   ],
+   "fails": [
+    1,
+    2
+   ],
+   "learned": {
+    "yuto": [],
+    "ren": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "ren",
+   "g": 4,
+   "winner": "draw",
+   "turns": 40,
+   "hp": 70,
+   "firstHalf": 16,
+   "rests": [
+    16,
+    22
+   ],
+   "fails": [
+    0,
+    3
+   ],
+   "learned": {
+    "yuto": [],
+    "ren": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "ren",
+   "g": 5,
+   "winner": "demon",
+   "turns": 26,
+   "hp": 0,
+   "firstHalf": 7,
+   "rests": [
+    7,
+    12
+   ],
+   "fails": [
+    1,
+    1
+   ],
+   "learned": {
+    "yuto": [],
+    "ren": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "ren",
+   "g": 6,
+   "winner": "npc",
+   "turns": 26,
+   "hp": 50,
+   "firstHalf": 6,
+   "rests": [
+    6,
+    13
+   ],
+   "fails": [
+    0,
+    0
+   ],
+   "learned": {
+    "yuto": [],
+    "ren": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "saki",
+   "g": 1,
+   "winner": "draw",
+   "turns": 40,
+   "hp": 60,
+   "firstHalf": 7,
+   "rests": [
+    10,
+    22
+   ],
+   "fails": [
+    1,
+    8
+   ],
+   "learned": {
+    "yuto": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "saki",
+   "g": 2,
+   "winner": "draw",
+   "turns": 40,
+   "hp": 60,
+   "firstHalf": 6,
+   "rests": [
+    17,
+    19
+   ],
+   "fails": [
+    1,
+    3
+   ],
+   "learned": {
+    "yuto": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "saki",
+   "g": 3,
+   "winner": "demon",
+   "turns": 38,
+   "hp": 0,
+   "firstHalf": 6,
+   "rests": [
+    10,
+    20
+   ],
+   "fails": [
+    2,
+    4
+   ],
+   "learned": {
+    "yuto": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "saki",
+   "g": 4,
+   "winner": "draw",
+   "turns": 40,
+   "hp": 20,
+   "firstHalf": 10,
+   "rests": [
+    14,
+    23
+   ],
+   "fails": [
+    3,
+    4
+   ],
+   "learned": {
+    "yuto": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "saki",
+   "g": 5,
+   "winner": "draw",
+   "turns": 40,
+   "hp": 20,
+   "firstHalf": 25,
+   "rests": [
+    10,
+    26
+   ],
+   "fails": [
+    1,
+    7
+   ],
+   "learned": {
+    "yuto": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "saki",
+   "g": 6,
+   "winner": "draw",
+   "turns": 40,
+   "hp": 10,
+   "firstHalf": 8,
+   "rests": [
+    11,
+    20
+   ],
+   "fails": [
+    0,
+    2
+   ],
+   "learned": {
+    "yuto": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "momo",
+   "g": 1,
+   "winner": "npc",
+   "turns": 38,
+   "hp": 50,
+   "firstHalf": 9,
+   "rests": [
+    9,
+    21
+   ],
+   "fails": [
+    4,
+    6
+   ],
+   "learned": {
+    "yuto": [],
+    "momo": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "momo",
+   "g": 2,
+   "winner": "npc",
+   "turns": 29,
+   "hp": 20,
+   "firstHalf": 25,
+   "rests": [
+    5,
+    10
+   ],
+   "fails": [
+    1,
+    2
+   ],
+   "learned": {
+    "yuto": [],
+    "momo": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "momo",
+   "g": 3,
+   "winner": "demon",
+   "turns": 23,
+   "hp": 0,
+   "firstHalf": 7,
+   "rests": [
+    3,
+    14
+   ],
+   "fails": [
+    1,
+    3
+   ],
+   "learned": {
+    "yuto": [],
+    "momo": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "momo",
+   "g": 4,
+   "winner": "npc",
+   "turns": 23,
+   "hp": 100,
+   "firstHalf": 5,
+   "rests": [
+    6,
+    8
+   ],
+   "fails": [
+    0,
+    0
+   ],
+   "learned": {
+    "yuto": [],
+    "momo": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "momo",
+   "g": 5,
+   "winner": "npc",
+   "turns": 17,
+   "hp": 10,
+   "firstHalf": 9,
+   "rests": [
+    1,
+    8
+   ],
+   "fails": [
+    1,
+    1
+   ],
+   "learned": {
+    "yuto": [],
+    "momo": []
+   }
+  },
+  {
+   "npc": "yuto",
+   "demon": "momo",
+   "g": 6,
+   "winner": "draw",
+   "turns": 40,
+   "hp": 70,
+   "firstHalf": 24,
+   "rests": [
+    7,
+    22
+   ],
+   "fails": [
+    2,
+    3
+   ],
+   "learned": {
+    "yuto": [],
+    "momo": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "ren",
+   "g": 1,
+   "winner": "demon",
+   "turns": 24,
+   "hp": 0,
+   "firstHalf": 12,
+   "rests": [
+    6,
+    7
+   ],
+   "fails": [
+    0,
+    3
+   ],
+   "learned": {
+    "tetsu": [
+     "勇者は光る物（弁当・宝箱・セーブの光）に釣られて動く",
+     "勇者のHPは削られる。回復を置く意味がある（偽宝箱・罠で減る）",
+     "魔王軍の隣にいると休みにされる。離れて動くべき",
+     "足止め縄は無限に置けて、魔王軍の動きを止められる",
+     "リコが通ったマスの罠は見える。リコを勇者の進路の先に送る"
+    ],
+    "ren": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "ren",
+   "g": 2,
+   "winner": "npc",
+   "turns": 13,
+   "hp": 40,
+   "firstHalf": 6,
+   "rests": [
+    1,
+    3
+   ],
+   "fails": [
+    0,
+    1
+   ],
+   "learned": {
+    "tetsu": [],
+    "ren": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "ren",
+   "g": 3,
+   "winner": "npc",
+   "turns": 24,
+   "hp": 40,
+   "firstHalf": 8,
+   "rests": [
+    8,
+    14
+   ],
+   "fails": [
+    0,
+    4
+   ],
+   "learned": {
+    "tetsu": [],
+    "ren": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "ren",
+   "g": 4,
+   "winner": "demon",
+   "turns": 14,
+   "hp": 0,
+   "firstHalf": 6,
+   "rests": [
+    4,
+    7
+   ],
+   "fails": [
+    0,
+    0
+   ],
+   "learned": {
+    "tetsu": [],
+    "ren": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "ren",
+   "g": 5,
+   "winner": "demon",
+   "turns": 33,
+   "hp": 0,
+   "firstHalf": 13,
+   "rests": [
+    8,
+    13
+   ],
+   "fails": [
+    1,
+    4
+   ],
+   "learned": {
+    "tetsu": [],
+    "ren": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "ren",
+   "g": 6,
+   "winner": "demon",
+   "turns": 31,
+   "hp": 0,
+   "firstHalf": 10,
+   "rests": [
+    7,
+    15
+   ],
+   "fails": [
+    0,
+    3
+   ],
+   "learned": {
+    "tetsu": [],
+    "ren": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "saki",
+   "g": 1,
+   "winner": "demon",
+   "turns": 22,
+   "hp": 0,
+   "firstHalf": 9,
+   "rests": [
+    7,
+    12
+   ],
+   "fails": [
+    0,
+    0
+   ],
+   "learned": {
+    "tetsu": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "saki",
+   "g": 2,
+   "winner": "demon",
+   "turns": 33,
+   "hp": 0,
+   "firstHalf": 7,
+   "rests": [
+    12,
+    16
+   ],
+   "fails": [
+    1,
+    4
+   ],
+   "learned": {
+    "tetsu": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "saki",
+   "g": 3,
+   "winner": "draw",
+   "turns": 40,
+   "hp": 20,
+   "firstHalf": 10,
+   "rests": [
+    5,
+    26
+   ],
+   "fails": [
+    1,
+    2
+   ],
+   "learned": {
+    "tetsu": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "saki",
+   "g": 4,
+   "winner": "npc",
+   "turns": 17,
+   "hp": 50,
+   "firstHalf": 9,
+   "rests": [
+    4,
+    8
+   ],
+   "fails": [
+    1,
+    2
+   ],
+   "learned": {
+    "tetsu": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "saki",
+   "g": 5,
+   "winner": "demon",
+   "turns": 33,
+   "hp": 0,
+   "firstHalf": 7,
+   "rests": [
+    3,
+    17
+   ],
+   "fails": [
+    0,
+    1
+   ],
+   "learned": {
+    "tetsu": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "saki",
+   "g": 6,
+   "winner": "demon",
+   "turns": 9,
+   "hp": 0,
+   "firstHalf": 5,
+   "rests": [
+    1,
+    5
+   ],
+   "fails": [
+    0,
+    0
+   ],
+   "learned": {
+    "tetsu": [],
+    "saki": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "momo",
+   "g": 1,
+   "winner": "demon",
+   "turns": 17,
+   "hp": 0,
+   "firstHalf": 6,
+   "rests": [
+    1,
+    10
+   ],
+   "fails": [
+    0,
+    0
+   ],
+   "learned": {
+    "tetsu": [],
+    "momo": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "momo",
+   "g": 2,
+   "winner": "npc",
+   "turns": 19,
+   "hp": 50,
+   "firstHalf": 11,
+   "rests": [
+    6,
+    8
+   ],
+   "fails": [
+    1,
+    1
+   ],
+   "learned": {
+    "tetsu": [],
+    "momo": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "momo",
+   "g": 3,
+   "winner": "demon",
+   "turns": 12,
+   "hp": 0,
+   "firstHalf": 7,
+   "rests": [
+    1,
+    3
+   ],
+   "fails": [
+    1,
+    3
+   ],
+   "learned": {
+    "tetsu": [],
+    "momo": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "momo",
+   "g": 4,
+   "winner": "draw",
+   "turns": 40,
+   "hp": 90,
+   "firstHalf": 12,
+   "rests": [
+    8,
+    22
+   ],
+   "fails": [
+    1,
+    4
+   ],
+   "learned": {
+    "tetsu": [],
+    "momo": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "momo",
+   "g": 5,
+   "winner": "demon",
+   "turns": 19,
+   "hp": 0,
+   "firstHalf": 7,
+   "rests": [
+    3,
+    8
+   ],
+   "fails": [
+    0,
+    1
+   ],
+   "learned": {
+    "tetsu": [],
+    "momo": []
+   }
+  },
+  {
+   "npc": "tetsu",
+   "demon": "momo",
+   "g": 6,
+   "winner": "draw",
+   "turns": 40,
+   "hp": 30,
+   "firstHalf": 15,
+   "rests": [
+    18,
+    21
+   ],
+   "fails": [
+    2,
+    3
+   ],
+   "learned": {
+    "tetsu": [],
+    "momo": []
+   }
+  }
+ ],
+ "byPair": {
+  "kana-ren": {
+   "npc": 1,
+   "demon": 4,
+   "draw": 1,
+   "avgTurns": 30.2
+  },
+  "kana-saki": {
+   "npc": 1,
+   "demon": 2,
+   "draw": 3,
+   "avgTurns": 32.2
+  },
+  "kana-momo": {
+   "npc": 4,
+   "demon": 0,
+   "draw": 2,
+   "avgTurns": 26.5
+  },
+  "yuto-ren": {
+   "npc": 3,
+   "demon": 2,
+   "draw": 1,
+   "avgTurns": 30.5
+  },
+  "yuto-saki": {
+   "npc": 0,
+   "demon": 1,
+   "draw": 5,
+   "avgTurns": 39.7
+  },
+  "yuto-momo": {
+   "npc": 4,
+   "demon": 1,
+   "draw": 1,
+   "avgTurns": 28.3
+  },
+  "tetsu-ren": {
+   "npc": 2,
+   "demon": 4,
+   "draw": 0,
+   "avgTurns": 23.2
+  },
+  "tetsu-saki": {
+   "npc": 1,
+   "demon": 4,
+   "draw": 1,
+   "avgTurns": 25.7
+  },
+  "tetsu-momo": {
+   "npc": 1,
+   "demon": 3,
+   "draw": 2,
+   "avgTurns": 24.5
+  }
+ },
+ "total": {
+  "npc": 17,
+  "demon": 21,
+  "draw": 16
+ },
+ "median": 31,
+ "avgRests": 20.5,
+ "avgFails": 3.4,
+ "lessons": {
+  "kana": [
+   "chases",
+   "hpMatters",
+   "restMatters",
+   "snare",
+   "rico"
+  ],
+  "yuto": [
+   "chases",
+   "hpMatters",
+   "restMatters",
+   "snare",
+   "rico"
+  ],
+  "tetsu": [
+   "chases",
+   "hpMatters",
+   "restMatters",
+   "snare",
+   "rico"
+  ],
+  "ren": [
+   "chases",
+   "restMatters",
+   "route",
+   "timing",
+   "hpMatters"
+  ],
+  "saki": [
+   "chases",
+   "restMatters",
+   "route",
+   "timing",
+   "hpMatters"
+  ],
+  "momo": [
+   "chases",
+   "restMatters",
+   "route",
+   "timing",
+   "hpMatters"
+  ]
+ }
+}
