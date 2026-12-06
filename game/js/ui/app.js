@@ -118,7 +118,7 @@ function setupScreen(role) {
       if (notice) html += '<p class="hint warn">' + notice + '</p>';
       if (role === 'demon') {
         html += '<p><b>罠ポイント ' + R.trapCost(draft) + ' / ' + R.TRAP_POINTS + '</b></p><div class="actions">';
-        for (const t of ['hole', 'encounter', 'talk', 'dummy']) {
+        for (const t of ['hole', 'encounter', 'dummy']) {
           html += button('tool', icon(t) + R.TRAPS[t].name + '<small>' + R.TRAPS[t].cost + 'ポイント</small>', { data: { tool: t }, cls: tool === t ? 'on' : '' });
         }
         html += button('random', 'おまかせ') + button('clear', '全部消す') + '</div>';

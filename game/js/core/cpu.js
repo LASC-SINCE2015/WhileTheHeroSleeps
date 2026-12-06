@@ -41,7 +41,7 @@ function heroValue(s) {
   if (s.winner === 'demon') return -3000;
   if (s.winner === 'draw') return 0;
   return s.hp + 22 * Math.sqrt(s.hp) + (s.reviveUsed ? 0 : 70) - 9 * doorSteps(s) -
-    (s.hero.talk ? 12 : 0) - (s.hero.cursed ? 14 : 0);
+    (s.hero.cursed ? 14 : 0);
 }
 
 // ops を実行したときの点。大きいほど side に有利
@@ -206,7 +206,7 @@ function chooseTraps(draft, random) {
   };
   draft.traps = {};
   // 合計 12 ポイントになる組み合わせ
-  for (const type of ['hole', 'encounter', 'encounter', 'talk', 'dummy', 'dummy']) {
+  for (const type of ['hole', 'hole', 'encounter', 'dummy', 'dummy']) {
     R.toggleSetupTrap(draft, pickCell(), type);
   }
 }

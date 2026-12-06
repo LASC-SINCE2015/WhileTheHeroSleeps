@@ -20,7 +20,6 @@ const WALL_MAX = 5;
 const TRAPS = {
   hole: { name: 'バグ穴', cost: 4, damage: 40 },
   encounter: { name: 'エンカウント', cost: 2, damage: 20 },
-  talk: { name: '強制会話', cost: 2, damage: 0 },
   dummy: { name: 'ダミー', cost: 1, damage: 0 },
   curse: { name: '呪い', cost: null, damage: 10 }
 };
@@ -81,7 +80,7 @@ function newGame() {
     phase: 'setup',
     turn: 1,
     hp: 100,
-    hero: { pos: { ...ENTRANCE }, visited: [key(ENTRANCE)], talk: false, cursed: false },
+    hero: { pos: { ...ENTRANCE }, visited: [key(ENTRANCE)], cursed: false },
     chars: Object.keys(CHARS).map((id) => ({
       id, pos: { x: start[id][0], y: start[id][1] }, uses: CHARS[id].support ? CHARS[id].support.uses : 0,
       warp: CHARS[id].warp ? CHARS[id].warp.uses : 0,
@@ -157,7 +156,7 @@ function toggleSetupTrap(s, p, type) {
 
 function randomTraps(s, random = Math.random) {
   s.traps = {};
-  const types = ['hole', 'encounter', 'talk', 'dummy'];
+  const types = ['hole', 'encounter', 'dummy'];
   for (let i = 0; i < 500 && trapCost(s) < TRAP_POINTS; i++) {
     const p = { x: 1 + Math.floor(random() * 8), y: 2 + Math.floor(random() * 7) };
     if (s.traps[key(p)]) continue;
@@ -737,7 +736,7 @@ function forecast(s, steps = 3, extra = []) {
   const t = JSON.parse(JSON.stringify(s));
   t.traps = {};
   for (const e of extra) t.items[key(e.cell)] = e.item;
-  const note = t.hero.talk ? '次のターンは話を聞いていて動かない' : t.hero.cursed ? '呪いで、次は本来と逆へ進む' : '';
+  const note = t.hero.cursed ? '呪いで、次は本来と逆へ進む' : '';
   const first = heroIntent(t);
   const route = [];
   for (let i = 0; i < steps && !t.winner; i++) {
@@ -752,11 +751,6 @@ function forecast(s, steps = 3, extra = []) {
 
 function moveHero(s, say) {
   const hero = s.hero;
-  if (hero.talk) {
-    hero.talk = false;
-    say('勇者は長いセリフを聞いていて動けない');
-    return;
-  }
   let intent = heroIntent(s);
   if (hero.cursed) {
     hero.cursed = false;
@@ -797,7 +791,6 @@ function enter(s, p, say) {
     removeTrap(s, k);
     if (t === 'dummy') say('床の模様はダミーだった');
     else say('罠発動！ ' + TRAPS[t].name + (TRAPS[t].damage ? '（-' + TRAPS[t].damage + '）' : ''));
-    if (t === 'talk') hero.talk = true;
     if (t === 'curse') hero.cursed = true;
     if (TRAPS[t].damage) damage(s, TRAPS[t].damage, say);
   }

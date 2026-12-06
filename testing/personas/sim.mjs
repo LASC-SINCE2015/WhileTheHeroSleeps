@@ -208,8 +208,8 @@ function setupFor(persona, side) {
     };
     // 初心者は、ダミーで枠を使い切りがち。罠好きはバグ穴を多めに
     const mix = persona.habit.loveTraps ? ['hole', 'hole', 'encounter', 'encounter']
-      : L.has('hpMatters') ? ['hole', 'encounter', 'encounter', 'talk', 'dummy', 'dummy']
-      : ['talk', 'talk', 'dummy', 'dummy', 'encounter', 'encounter'];
+      : L.has('hpMatters') ? ['hole', 'hole', 'encounter', 'dummy', 'dummy']
+      : ['dummy', 'dummy', 'dummy', 'encounter', 'encounter', 'encounter'];
     for (const type of mix) R.toggleSetupTrap(draft, draw(), type);
   }
   return {
