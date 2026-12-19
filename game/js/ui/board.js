@@ -105,7 +105,7 @@ export function boardHtml(board, extra = {}) {
 const mark = (id, found = false) => '<b class="key' + (found ? ' found' : '') + '">' + icon(id) + '</b>';
 
 export const legendHtml = () => '<details class="legend"><summary>凡例とルール</summary><ul>' +
-  '<li>' + mark('hole') + ' バグ穴 -40 ／ ' + mark('encounter') + ' エンカウント -20</li>' +
+  '<li>' + mark('hole') + ' バグ穴 -' + R.TRAPS.hole.damage + ' ／ ' + mark('encounter') + ' エンカウント -' + R.TRAPS.encounter.damage + '</li>' +
   '<li>' + mark('dummy') + ' ダミー ／ ' + mark('curse') + ' 呪い -10＋次は逆へ ／ <b class="key found"></b> 黄色の地：リコが見つけた罠</li>' +
   '<li>' + mark('lunch') + ' 回復弁当+30 ／ ' + mark('save') + ' セーブの光+20（3ターンで消える。薄いものはこのターンで消える）</li>' +
   '<li>' + mark('chest') + ' 本物の宝箱+10 ／ ' + mark('fake') + ' 偽の宝箱-20 ／ ' + mark('snare') + ' 足止め縄</li>' +

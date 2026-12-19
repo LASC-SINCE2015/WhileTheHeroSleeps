@@ -18,8 +18,8 @@ const RECHARGE_EVERY = 3;
 const WALL_MAX = 5;
 
 const TRAPS = {
-  hole: { name: 'バグ穴', cost: 4, damage: 40 },
-  encounter: { name: 'エンカウント', cost: 2, damage: 20 },
+  hole: { name: 'バグ穴', cost: 4, damage: 45 },
+  encounter: { name: 'エンカウント', cost: 2, damage: 30 },
   dummy: { name: 'ダミー', cost: 1, damage: 0 },
   curse: { name: '呪い', cost: null, damage: 10 }
 };
