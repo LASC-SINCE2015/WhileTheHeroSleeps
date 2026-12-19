@@ -18,6 +18,7 @@ python -m http.server 8768 --bind 127.0.0.1 --directory game
 
 - 初回だけ、リポジトリの **Settings → Pages → Build and deployment → Source** を「**GitHub Actions**」にします。
 - 公開のたびに、`game/js/config.js` の `VERSION` の末尾を 1 増やします（初回は 0.1.0 のまま）。
+- 公開が失敗したときは、Actions の実行画面で **Re-run failed jobs** を押します。公開（deploy）だけがやり直され、試験とアップロード（build）はやり直しません。
 
 ## フォルダ構成
 

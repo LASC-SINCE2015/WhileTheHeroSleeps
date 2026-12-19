@@ -1,5 +1,10 @@
 # master にプッシュしたら、試験を実行してから game/ フォルダを GitHub Pages に公開する。
 # 事前に、リポジトリの Settings → Pages → Source を「GitHub Actions」にしておく。
+#
+# 作る（build）と公開する（deploy）をジョブに分けている（GitHub 公式テンプレートと同じ形）。
+# 1 つのジョブで続けて行うと、アップロードした直後の成果物がまだ見つからず
+# 「No artifacts named "github-pages"」で止まることがあったため。
+# 公開が失敗したときは「Re-run failed jobs」で deploy だけをやり直せば、成果物は 1 つのまま通る。
 name: GitHub Pages に公開
 
 on:
@@ -18,13 +23,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     # 手で実行した場合も、公開するのは master だけ
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,5 +38,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: game
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
