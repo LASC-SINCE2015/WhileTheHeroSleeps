@@ -1,7 +1,8 @@
 // 本体の対戦管理の試験。実行：node testing/game/match.test.mjs
 import assert from 'node:assert';
 import * as R from '../../game/js/core/rules.js';
-import { createMatch, submitSetup, submitPlan, getView, exportRecord } from '../../game/js/core/match.js';
+import { createMatch, submitSetup, submitPlan, getView, exportRecord, summarizeMatch } from '../../game/js/core/match.js';
+import { tally } from '../../game/js/core/stats.js';
 import { createCpu } from '../../game/js/core/cpu.js';
 
 // 10×10 の時代の名前で書かれた試験を、8×8 に読み替える（中央の列は E→D、上の段は 2 段つめる）
@@ -447,6 +448,49 @@ test('足止め縄の答え合わせ：仕掛けた縄とかかった縄を、�
   assert.deepStrictEqual(m.snareHistory.map((x) => [x.k, x.hit]), [[R.key(at('C4')), false]]);
   m.state.phase = 'end';
   assert.strictEqual(getView(m, 'npc').snareHistory.length, 1);
+});
+
+// CPU 同士で決着まで遊ぶ
+function playOut() {
+  const m = createMatch();
+  const cpus = { npc: createCpu('npc'), demon: createCpu('demon') };
+  for (const r of ['demon', 'npc']) assert.ok(submitSetup(m, r, cpus[r].setup()).ok);
+  while (m.state.phase === 'play') {
+    for (const r of ['npc', 'demon']) {
+      if (!submitPlan(m, r, cpus[r].plan(getView(m, r))).ok) submitPlan(m, r, []);
+    }
+  }
+  return m;
+}
+
+test('試合の要約：決着までは作らない。決着後は顔ぶれ・勝敗・ターン・能力の回数だけを持つ', () => {
+  const m = started();
+  assert.strictEqual(summarizeMatch(m, 'duo'), null);
+  const done = playOut();
+  const s = summarizeMatch(done, 'solo-npc');
+  assert.deepStrictEqual(s.npc, ['mina', 'rico', 'lulu']);
+  assert.deepStrictEqual(s.demon, ['dogma', 'mimic', 'velg']);
+  assert.ok(['npc', 'demon', 'draw'].includes(s.winner));
+  assert.strictEqual(s.mode, 'solo-npc');
+  assert.ok(s.turns >= 1 && s.turns <= R.DRAW_TURN);
+  const used = Object.values(s.abilities).reduce((a, b) => a + b, 0);
+  assert.ok(used > 0 && used <= s.turns * 2);
+  // 伏せた罠の場所は入れない
+  assert.ok(!/"\d+,\d+"/.test(JSON.stringify(s)));
+  assert.deepStrictEqual(Object.keys(s).sort(), ['abilities', 'demon', 'format', 'hp', 'mode', 'npc', 'revive', 'turns', 'winner']);
+});
+
+test('キャラごとの集計：陣営の勝ち負けを、出たキャラ全員に数える', () => {
+  const base = { format: 1, npc: ['mina', 'rico', 'lulu'], demon: ['dogma', 'mimic', 'velg'], turns: 20, hp: 0, revive: false, abilities: { mina: 2, dogma: 1 } };
+  const list = [{ ...base, mode: 'duo', winner: 'npc' }, { ...base, mode: 'duo', winner: 'demon' }, { ...base, mode: 'solo-npc', winner: 'draw' }];
+  const all = tally(list);
+  assert.deepStrictEqual([all.chars.mina.games, all.chars.mina.win, all.chars.mina.lose, all.chars.mina.draw], [3, 1, 1, 1]);
+  assert.strictEqual(all.chars.mina.abilities, 6);
+  assert.strictEqual(all.chars.dogma.side, 'demon');
+  assert.strictEqual(all.sides.demon.win, 1);
+  const duo = tally(list, (x) => x.mode === 'duo');
+  assert.strictEqual(duo.chars.velg.winRate, 0.5);
+  assert.strictEqual(tally([]).sides.npc.winRate, null);
 });
 
 if (failed.length) {
