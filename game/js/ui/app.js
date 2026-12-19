@@ -1,7 +1,7 @@
 // 画面の切り替え。1 人で CPU と遊ぶか、1 台の端末を 2 人で交互に使う。
 // 試合の中身は match.js が持ち、画面には getView / viewFor の結果だけを渡す。
 import * as R from '../core/rules.js';
-import { createMatch, submitSetup, submitPlan, getView, exportRecord } from '../core/match.js';
+import { createMatch, submitSetup, submitPlan, getView, exportRecord, summarizeMatch } from '../core/match.js';
 import { viewFor } from '../core/view.js';
 import { createCpu } from '../core/cpu.js';
 import { CONFIG } from '../config.js';
@@ -58,9 +58,10 @@ function titleScreen() {
       '<h2>1人で遊ぶ（相手はCPU）</h2>' + solo('npc', 'ミナ・リコ・ルル。勇者を扉まで届ける') +
       solo('demon', 'ドグマ・ミミック・ヴェルグ。勇者のHPを0にする') +
       '<h2>2人で遊ぶ</h2>' + button('new', '2人で対戦する<small>1台の端末を交互に使います</small>', { cls: 'big main' }) +
-      '<p class="note">キャラは固定です。</p>' +
+      '<p class="note">キャラは固定です。</p>' + statsNote() +
       '<p class="version">ver ' + CONFIG.VERSION + '</p></section>',
     onAct: (act, data) => {
+      if (act === 'stats') { setStatsOff(!statsOff()); return true; }
       markSeen();
       match = createMatch();
       if (act === 'solo') {
@@ -79,6 +80,23 @@ function titleScreen() {
 // 遊び方の説明は、はじめて遊ぶときだけ開いておく
 const seen = () => { try { return localStorage.getItem('wths-seen') === '1'; } catch (e) { return false; } };
 const markSeen = () => { try { localStorage.setItem('wths-seen', '1'); } catch (e) { /* 保存できなくてもよい */ } };
+
+// 対戦結果の要約を集めることの説明と、送らない設定
+const statsOff = () => { try { return localStorage.getItem('wths-stats') === 'off'; } catch (e) { return false; } };
+const setStatsOff = (off) => { try { localStorage.setItem('wths-stats', off ? 'off' : 'on'); } catch (e) { /* 保存できなくてもよい */ } };
+const statsNote = () => (CONFIG.STATS_URL ? '<p class="note">キャラの調整のため、決着した試合の顔ぶれと勝敗、ターン数を名前なしで集めています。' +
+  (statsOff() ? 'いまは送っていません。' : '') + '</p>' + button('stats', statsOff() ? '結果を送る' : '結果を送らない', { cls: 'small' }) : '');
+
+// 決着した試合の要約を 1 回だけ送る。失敗しても遊ぶのには関係ない
+function sendSummary() {
+  if (!CONFIG.STATS_URL || statsOff() || !match || match.sent) return;
+  const summary = summarizeMatch(match, cpu ? 'solo-' + other(cpu.role) : 'duo');
+  if (!summary) return;
+  match.sent = true;
+  // text/plain にすると、送る前の確認（preflight）がいらない
+  fetch(CONFIG.STATS_URL, { method: 'POST', body: JSON.stringify({ ...summary, version: CONFIG.VERSION }), headers: { 'Content-Type': 'text/plain' }, keepalive: true })
+    .catch(() => { /* 送れなくてもよい */ });
+}
 
 // 端末を渡す画面。相手の情報が見えないように、間に必ずはさむ
 function handoff(role, message, next) {
@@ -271,6 +289,7 @@ function playbackScreen(frames) {
 
 // ---- 決着と答え合わせ ----
 function endScreen() {
+  sendSummary();
   const view = getView(match, 'public');
   const outcome = !cpu || view.winner === 'draw' ? '' : view.winner === cpu.role ? '（あなたの負け）' : '（あなたの勝ち）';
   const title = view.winner === 'draw' ? '引き分け' : R.SIDE_NAME[view.winner] + 'の勝ち';

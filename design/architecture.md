@@ -78,10 +78,15 @@ ES モジュールを使うので、ファイルを直接開くのではなく�
 
 いまは 1 台の端末で 2 人が遊ぶので、試合の情報はすべて端末の中にあります。画面には絞り込んだ情報だけを渡していますが、開発者向けの機能を使えば中身を見ることができます。相手に対して情報を守れるのは、サーバーに分けたあとです。
 
+## 対戦結果の集計
+
+決着した試合の要約（顔ぶれ・勝敗・ターン数など）を Cloudflare Workers と D1 に送り、キャラごとの勝ち負けを数えます。くわしくは [server/stats/README.md](../server/stats/README.md)。
+
 ## 試験
 
 リポジトリの一番上で実行します（Node.js が必要です）。
 
 ```
 node testing/game/match.test.mjs
+node testing/stats/worker.test.mjs
 ```
