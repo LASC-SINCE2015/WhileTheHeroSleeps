@@ -15,7 +15,7 @@ export function createMatch() {
     // 足止め縄の答え合わせ用。{ k, turn, hit }
     snareHistory: [],
     frames: [],
-    // キャラごとの能力を使った回数（集計用）
+    // キャラごと・能力の種類ごとの使った回数（集計用）。{ キャラ id: { support: 2, wall: 1 } }
     abilities: {},
     // 解析用の記録。ターンごとの作戦・出来事・盤の要約
     record: []
@@ -111,7 +111,12 @@ export function submitPlan(match, role, ops, random = Math.random) {
   for (const [k, type] of Object.entries(state.traps)) {
     if (!before.includes(k)) match.trapHistory.push({ k, type, turn: frames[0].turn });
   }
-  for (const e of events) if (e.cutin) match.abilities[e.cutin] = (match.abilities[e.cutin] || 0) + 1;
+  for (const e of events) {
+    if (!e.cutin) continue;
+    const used = match.abilities[e.cutin] || (match.abilities[e.cutin] = {});
+    const skill = e.skill || 'other';
+    used[skill] = (used[skill] || 0) + 1;
+  }
   match.frames = frames;
   match.record.push({
     turn, plans: JSON.parse(JSON.stringify(planned)), from: startedAt,
@@ -168,13 +173,15 @@ export function exportRecord(match) {
 // 1 試合の結果の要約。キャラの強さを集計するのに使う。決着するまでは null。
 // 名前や端末の情報は含めない。伏せた罠の場所も含めない。
 // mode は 'solo-npc'（人が NPC 側、相手は CPU）、'solo-demon'、'duo'（1 台を 2 人で）
+// abilities は { キャラ id: { 能力の種類: 回数 } }。種類は support（応援・妨害）/ interfere（干渉）/ wall（壁）/ warp / snare（足止め縄）
+// format 2 から能力の種類ごと（format 1 はキャラごとの合計回数だけだった）
 export function summarizeMatch(match, mode) {
   const { state } = match;
   if (state.phase !== 'end') return null;
   const lineup = (side) => state.chars.map((c) => c.id).filter((id) => R.CHARS[id].side === side);
   return {
-    format: 1, mode, npc: lineup('npc'), demon: lineup('demon'), winner: state.winner,
+    format: 2, mode, npc: lineup('npc'), demon: lineup('demon'), winner: state.winner,
     turns: state.turn, hp: Math.max(0, state.hp), revive: state.reviveUsed,
-    abilities: Object.fromEntries(state.chars.map((c) => [c.id, match.abilities[c.id] || 0]))
+    abilities: Object.fromEntries(state.chars.map((c) => [c.id, { ...(match.abilities[c.id] || {}) }]))
   };
 }

@@ -3,19 +3,43 @@
 // GET  /stats  … キャラごと・陣営ごとの集計（JSON）。?mode=all|duo|cpu、?version=0.1.9、?source=site|other
 // GET  /       … 同じ集計を表で見るページ
 // 名前・端末の情報・IP アドレスは保存しない。
-// D1 は無料プランだと 1 つのデータベースが 500MB まで。1 試合は約 180 バイトなので、
-// 新しい方から MAX_ROWS 試合だけを残し、それより古い試合は消す（200 万試合で約 360MB）。
+// D1 は無料プランだと 1 つのデータベースが 500MB まで。1 試合は約 210 バイトなので、
+// 新しい方から MAX_ROWS 試合だけを残し、それより古い試合は消す（170 万試合で約 360MB）。
 
 // 公開版の場所。ここから届いたものを source='site' として、手元の試験と分ける
 const SITE_ORIGIN = 'https://lasc-since2015.github.io';
 const MODES = ['solo-npc', 'solo-demon', 'duo'];
 const WINNERS = ['npc', 'demon', 'draw'];
 // 残す試合の数
-const MAX_ROWS = 2000000;
+const MAX_ROWS = 1700000;
 // 古い試合を消すのは、この件数ごと（毎回だと書き込みの回数が増える）
 const CLEAN_EVERY = 1000;
 // キャラの名前（表示用）。知らない id は id のまま出す
 const NAMES = { mina: 'ミナ', rico: 'リコ', lulu: 'ルル', dogma: 'ドグマ', mimic: 'ミミック', velg: 'ヴェルグ' };
+// 能力の種類（game/js/core/rules.js の行動の kind）
+const SKILLS = ['support', 'interfere', 'wall', 'warp', 'snare', 'other'];
+// 能力の名前（表示用。rules.js の CHARS の label と同じ）。キャラにない種類は種類の名前で出す
+const SKILL_NAMES = {
+  support: '応援・妨害', interfere: '干渉', wall: '壁を作る', warp: '味方をワープ', snare: '足止め縄', other: 'その他'
+};
+const CHAR_SKILLS = {
+  mina: { support: '回復弁当を置く', interfere: '2マス押し出す' },
+  rico: { interfere: '偽の宝箱か敵の壁を消す' },
+  lulu: { support: 'セーブの光を置く', interfere: '結界で足止め' },
+  dogma: { support: 'バグ穴を伏せる', interfere: '3マス吹っ飛ばす' },
+  mimic: { support: '偽の宝箱を置く', interfere: '宝箱か光を食べる' },
+  velg: { support: '呪いを伏せる' }
+};
+// D1 には短く入れる（1 キャラ分を "s8n3" のような文字列に）。そのまま JSON で入れると 1 試合約 320 バイトになるため
+const CODES = { support: 's', interfere: 'i', wall: 'w', warp: 'p', snare: 'n', other: 'o' };
+const KINDS = Object.fromEntries(Object.entries(CODES).map(([kind, c]) => [c, kind]));
+export const pack = (v) => SKILLS.filter((kind) => v[kind]).map((kind) => CODES[kind] + v[kind]).join('');
+export function unpack(text) {
+  const v = {};
+  for (const [, c, n] of String(text).matchAll(/([a-z])(\d+)/g)) if (KINDS[c]) v[KINDS[c]] = (v[KINDS[c]] || 0) + Number(n);
+  return v;
+}
+const skillName = (id, kind) => (CHAR_SKILLS[id] && CHAR_SKILLS[id][kind]) || SKILL_NAMES[kind] || kind;
 
 const cors = (origin) => ({
   'Access-Control-Allow-Origin': origin || '*',
@@ -31,9 +55,15 @@ const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const isLineup = (v) => Array.isArray(v) && v.length >= 1 && v.length <= 3 &&
   v.every((id) => typeof id === 'string' && /^[a-z]{2,16}$/.test(id)) && new Set(v).size === v.length;
 
+const isSkills = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v) &&
+  Object.entries(v).every(([kind, n]) => SKILLS.includes(kind) && isInt(n, 0, 200));
+// 1 キャラ分の能力の回数の合計（format 1 は数、format 2 は { 種類: 回数 }）
+const total = (v) => (typeof v === 'number' ? v : v && typeof v === 'object' ? Object.values(v).reduce((a, b) => a + b, 0) : 0);
+
 // 受け取った要約を調べる。おかしなものは null
+// format 1 は abilities がキャラごとの合計回数、format 2 はキャラごと・能力の種類ごとの回数
 export function check(s) {
-  if (!s || typeof s !== 'object' || s.format !== 1) return null;
+  if (!s || typeof s !== 'object' || (s.format !== 1 && s.format !== 2)) return null;
   if (!MODES.includes(s.mode) || !WINNERS.includes(s.winner)) return null;
   if (!isLineup(s.npc) || !isLineup(s.demon) || s.npc.some((id) => s.demon.includes(id))) return null;
   if (!isInt(s.turns, 1, 200) || !isInt(s.hp, 0, 200) || typeof s.revive !== 'boolean') return null;
@@ -41,11 +71,15 @@ export function check(s) {
   const all = [...s.npc, ...s.demon];
   const abilities = s.abilities || {};
   if (typeof abilities !== 'object' || Array.isArray(abilities)) return null;
-  for (const [id, n] of Object.entries(abilities)) if (!all.includes(id) || !isInt(n, 0, 200)) return null;
+  for (const [id, v] of Object.entries(abilities)) {
+    if (!all.includes(id)) return null;
+    if (s.format === 1 ? !isInt(v, 0, 200) : !isSkills(v)) return null;
+  }
+  const value = (id) => (s.format === 1 ? abilities[id] || 0 : pack(abilities[id] || {}));
   return {
     version: s.version, mode: s.mode, npc: s.npc.join(','), demon: s.demon.join(','), winner: s.winner,
     turns: s.turns, hp: s.hp, revive: s.revive ? 1 : 0,
-    abilities: JSON.stringify(Object.fromEntries(all.map((id) => [id, abilities[id] || 0])))
+    abilities: JSON.stringify(Object.fromEntries(all.map((id) => [id, value(id)])))
   };
 }
 
@@ -61,10 +95,17 @@ export function tally(rows) {
       sides[side].games++;
       sides[side][result]++;
       for (const id of r[side].split(',')) {
-        const row = chars[id] || (chars[id] = { side, ...blank() });
+        const row = chars[id] || (chars[id] = { side, ...blank(), skills: {}, skillGames: 0 });
         row.games++;
         row[result]++;
-        row.abilities += abilities[id] || 0;
+        // 数なら format 1（合計だけ）、文字列なら format 2（種類ごと）
+        const used = typeof abilities[id] === 'string' ? unpack(abilities[id]) : abilities[id];
+        row.abilities += total(used);
+        // 種類ごとの回数は、それがわかる試合（format 2）だけで数える
+        if (used && typeof used === 'object') {
+          row.skillGames++;
+          for (const [kind, n] of Object.entries(used)) row.skills[kind] = (row.skills[kind] || 0) + n;
+        }
       }
     }
   }
@@ -103,6 +144,22 @@ async function stats(env, params) {
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// キャラごと・能力の種類ごとの行。回数/試合は、種類がわかる試合の数で割る
+function skills(data) {
+  const order = (side) => Object.entries(data.chars).filter(([, r]) => r.side === side).sort((a, b) => a[0].localeCompare(b[0]));
+  const rows = [];
+  for (const [id, r] of [...order('npc'), ...order('demon')]) {
+    const kinds = Object.entries(r.skills || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+    if (!kinds.length) {
+      rows.push('<tr><td>' + esc(NAMES[id] || id) + '</td><td>' + (r.skillGames ? '使っていない' : '－') + '</td><td></td><td></td></tr>');
+      continue;
+    }
+    kinds.forEach(([kind, n], i) => rows.push('<tr><td>' + (i ? '' : esc(NAMES[id] || id)) + '</td><td>' + esc(skillName(id, kind)) + '</td><td>' + n +
+      '</td><td>' + (n / r.skillGames).toFixed(1) + '</td></tr>'));
+  }
+  return rows.join('');
+}
+
 function page(data) {
   const pct = (v) => (v === null ? '－' : v + '%');
   const row = (name, r) => '<tr><td>' + esc(name) + '</td><td>' + r.games + '</td><td>' + r.win + '</td><td>' + r.lose + '</td><td>' + r.draw +
@@ -121,6 +178,8 @@ function page(data) {
     '<h2>陣営</h2><table>' + head + row('NPC側', data.sides.npc) + row('魔王軍', data.sides.demon) + '</table>' +
     '<h2>NPC側のキャラ</h2><table>' + head + chars('npc') + '</table>' +
     '<h2>魔王軍のキャラ</h2><table>' + head + chars('demon') + '</table>' +
+    '<h2>能力の種類ごと</h2><table><tr><th></th><th>能力</th><th>回数</th><th>回数/試合</th></tr>' + skills(data) + '</table>' +
+    '<p><small>能力の回数は、不発だったものも含みます。回数/試合は、能力の種類がわかる試合（0.1.12 から）だけで割っています。</small></p>' +
     '<p><small>キャラの勝ち負けは、そのキャラが出た試合の陣営の勝ち負けです。CPU戦は人の陣営とCPUの陣営の両方を数えています。</small></p></html>';
 }
 

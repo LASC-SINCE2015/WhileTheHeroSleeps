@@ -310,10 +310,12 @@ function runOp(s, side, op, say, used) {
   }
   const a = op.action;
   say.cutin = id;
+  say.skill = a.kind;
   if (a.kind === 'interfere') resolveInterference(s, a, say);
   else if (a.kind === 'warp') resolveWarp(s, side, a, say);
   else resolvePlacement(s, side, a, say);
   say.cutin = null;
+  say.skill = null;
 }
 
 function moveChar(s, c, path, say) {
@@ -365,8 +367,10 @@ function resolve(s, plans, random = Math.random, onEvent = () => {}) {
   const say = (text, ...cells) => {
     const event = { turn: s.turn, text, cells: cells.map((p) => ({ x: p.x, y: p.y })) };
     // 能力を使って最初の出来事には、使ったキャラを付ける（画面の演出に使う）
-    if (say.cutin) event.cutin = say.cutin;
+    // skill は使った能力の種類（support / interfere / wall / warp / snare。集計に使う）
+    if (say.cutin) { event.cutin = say.cutin; event.skill = say.skill; }
     say.cutin = null;
+    say.skill = null;
     // 歩いて移動した出来事には、通ったマスを順に付ける（画面で歩かせるのに使う）
     if (say.walks) event.walks = say.walks;
     say.walks = null;

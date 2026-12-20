@@ -473,7 +473,16 @@ test('試合の要約：決着までは作らない。決着後は顔ぶれ・�
   assert.ok(['npc', 'demon', 'draw'].includes(s.winner));
   assert.strictEqual(s.mode, 'solo-npc');
   assert.ok(s.turns >= 1 && s.turns <= R.DRAW_TURN);
-  const used = Object.values(s.abilities).reduce((a, b) => a + b, 0);
+  assert.strictEqual(s.format, 2);
+  // 能力はキャラごと・種類ごとの回数。種類はそのキャラが持っている能力か足止め縄
+  const kinds = { support: 'support', interfere: 'interfere', wall: 'wall', warp: 'warp' };
+  let used = 0;
+  for (const [id, counts] of Object.entries(s.abilities)) {
+    for (const [kind, n] of Object.entries(counts)) {
+      assert.ok(kind === 'snare' ? R.CHARS[id].side === 'npc' : Boolean(kinds[kind] && R.CHARS[id][kind]), id + ' ' + kind);
+      used += n;
+    }
+  }
   assert.ok(used > 0 && used <= s.turns * 2);
   // 伏せた罠の場所は入れない
   assert.ok(!/"\d+,\d+"/.test(JSON.stringify(s)));
@@ -491,6 +500,20 @@ test('キャラごとの集計：陣営の勝ち負けを、出たキャラ全�
   const duo = tally(list, (x) => x.mode === 'duo');
   assert.strictEqual(duo.chars.velg.winRate, 0.5);
   assert.strictEqual(tally([]).sides.npc.winRate, null);
+});
+
+test('キャラごとの集計：能力の種類ごとの回数も数える（種類のない古い要約は合計だけ）', () => {
+  const base = { npc: ['mina', 'rico', 'lulu'], demon: ['dogma', 'mimic', 'velg'], turns: 20, hp: 0, revive: false, mode: 'duo', winner: 'npc' };
+  const list = [
+    { ...base, format: 2, abilities: { mina: { support: 2, wall: 1 }, velg: { warp: 1 } } },
+    { ...base, format: 2, abilities: { mina: { support: 1, snare: 3 } } },
+    { ...base, format: 1, abilities: { mina: 5 } }
+  ];
+  const all = tally(list);
+  assert.strictEqual(all.chars.mina.abilities, 12);
+  assert.deepStrictEqual(all.chars.mina.skills, { support: 3, wall: 1, snare: 3 });
+  assert.strictEqual(all.chars.mina.skillGames, 2);
+  assert.deepStrictEqual(all.chars.velg.skills, { warp: 1 });
 });
 
 if (failed.length) {

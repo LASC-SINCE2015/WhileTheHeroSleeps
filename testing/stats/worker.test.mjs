@@ -94,6 +94,33 @@ await test('集計：陣営の勝ち負けを出たキャラに数え、2人対�
   assert.deepStrictEqual(all.versions, [{ version: CONFIG.VERSION, n: 4 }]);
 });
 
+await test('能力の種類ごとの回数を保存して数える。種類のない古い形（format 1）も受け取る', async () => {
+  const e = { DB: fakeD1() };
+  const send = (body) => worker.fetch(new Request('https://example.workers.dev/match', {
+    method: 'POST', headers: { 'Content-Type': 'text/plain', Origin: SITE }, body: JSON.stringify(body)
+  }), e);
+  const base = { npc: ['mina', 'rico', 'lulu'], demon: ['dogma', 'mimic', 'velg'], turns: 20, hp: 0, revive: false, version: CONFIG.VERSION, mode: 'duo', winner: 'demon' };
+  assert.strictEqual((await send({ ...base, format: 2, abilities: { mina: { support: 2, interfere: 1 }, dogma: { wall: 1 } } })).status, 200);
+  assert.strictEqual((await send({ ...base, format: 2, abilities: { mina: { support: 1 } } })).status, 200);
+  assert.strictEqual((await send({ ...base, format: 1, abilities: { mina: 4 } })).status, 200);
+  // おかしな種類や回数は捨てる
+  for (const bad of [{ mina: { fly: 1 } }, { mina: { support: -1 } }, { mina: 3 }, { mina: [1] }]) {
+    assert.strictEqual((await send({ ...base, format: 2, abilities: bad })).status, 400, JSON.stringify(bad));
+  }
+  assert.strictEqual((await send({ ...base, format: 1, abilities: { mina: { support: 1 } } })).status, 400);
+  const saved = JSON.parse(e.DB.raw.prepare('SELECT abilities FROM matches ORDER BY id LIMIT 1').get().abilities);
+  // D1 には短い文字列で入れる
+  assert.strictEqual(saved.mina, 's2i1');
+  assert.strictEqual(saved.rico, '');
+  const st = await (await worker.fetch(new Request('https://example.workers.dev/stats'), e)).json();
+  assert.strictEqual(st.chars.mina.abilities, 8);
+  assert.deepStrictEqual(st.chars.mina.skills, { support: 3, interfere: 1 });
+  assert.strictEqual(st.chars.mina.skillGames, 2);
+  const html = await (await worker.fetch(new Request('https://example.workers.dev/'), e)).text();
+  assert.ok(html.includes('能力の種類ごと') && html.includes('回復弁当を置く') && html.includes('2マス押し出す') && html.includes('壁を作る'));
+  assert.ok(html.includes('1.5'));
+});
+
 await test('表のページが出る', async () => {
   const res = await get('/?mode=duo');
   const html = await res.text();
