@@ -58,10 +58,9 @@ function titleScreen() {
       '<h2>1人で遊ぶ（相手はCPU）</h2>' + solo('npc', 'ミナ・リコ・ルル。勇者を扉まで届ける') +
       solo('demon', 'ドグマ・ミミック・ヴェルグ。勇者のHPを0にする') +
       '<h2>2人で遊ぶ</h2>' + button('new', '2人で対戦する<small>1台の端末を交互に使います</small>', { cls: 'big main' }) +
-      '<p class="note">キャラは固定です。</p>' + statsNote() +
+      '<p class="note">キャラは固定です。</p>' +
       '<p class="version">ver ' + CONFIG.VERSION + '</p></section>',
     onAct: (act, data) => {
-      if (act === 'stats') { setStatsOff(!statsOff()); return true; }
       markSeen();
       match = createMatch();
       if (act === 'solo') {
@@ -81,15 +80,9 @@ function titleScreen() {
 const seen = () => { try { return localStorage.getItem('wths-seen') === '1'; } catch (e) { return false; } };
 const markSeen = () => { try { localStorage.setItem('wths-seen', '1'); } catch (e) { /* 保存できなくてもよい */ } };
 
-// 対戦結果の要約を集めることの説明と、送らない設定
-const statsOff = () => { try { return localStorage.getItem('wths-stats') === 'off'; } catch (e) { return false; } };
-const setStatsOff = (off) => { try { localStorage.setItem('wths-stats', off ? 'off' : 'on'); } catch (e) { /* 保存できなくてもよい */ } };
-const statsNote = () => (CONFIG.STATS_URL ? '<p class="note">キャラの調整のため、決着した試合の顔ぶれと勝敗、ターン数を名前なしで集めています。' +
-  (statsOff() ? 'いまは送っていません。' : '') + '</p>' + button('stats', statsOff() ? '結果を送る' : '結果を送らない', { cls: 'small' }) : '');
-
 // 決着した試合の要約を 1 回だけ送る。失敗しても遊ぶのには関係ない
 function sendSummary() {
-  if (!CONFIG.STATS_URL || statsOff() || !match || match.sent) return;
+  if (!CONFIG.STATS_URL || !match || match.sent) return;
   const summary = summarizeMatch(match, cpu ? 'solo-' + other(cpu.role) : 'duo');
   if (!summary) return;
   match.sent = true;

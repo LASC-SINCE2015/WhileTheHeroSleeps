@@ -9,7 +9,7 @@
 
 ## 流れ
 
-1. ゲームは決着の画面を出すときに、`summarizeMatch`（`game/js/core/match.js`）の要約にバージョンを足して、`CONFIG.STATS_URL` に 1 回だけ送る。タイトル画面の「結果を送らない」を押した端末からは送らない
+1. ゲームは決着の画面を出すときに、`summarizeMatch`（`game/js/core/match.js`）の要約にバージョンを足して、`CONFIG.STATS_URL` に 1 回だけ送る
 2. Worker は中身を調べて、おかしなものは捨て、1 試合 1 行で D1 に保存する。公開版（`https://lasc-since2015.github.io`）から届いたものは `source='site'`、それ以外（手元の試験など）は `source='other'`
 3. 集計は `/`（表のページ）と `/stats`（JSON）。`?mode=duo`（2人対戦）、`?mode=cpu`（CPU戦）、`?version=0.1.9`、`?source=other` で絞れる
 
