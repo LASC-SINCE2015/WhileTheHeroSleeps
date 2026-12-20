@@ -172,7 +172,9 @@ function setupScreen(role) {
   const mine = draft.chars.filter((c) => R.CHARS[c.id].side === role);
   draft.chars = mine;
   if (role === 'npc') draft.traps = {};
-  let tool = role === 'demon' ? 'hole' : 'char';
+  // 開始前に伏せる罠がないときは、キャラの位置だけを決める
+  const traps = role === 'demon' && R.TRAP_POINTS > 0;
+  let tool = traps ? 'hole' : 'char';
   let selected = null;
   let notice = '';
 
@@ -188,10 +190,11 @@ function setupScreen(role) {
       board.sense = {};
       let html = '<h2 class="side ' + role + '">' + R.SIDE_NAME[role] + 'の準備</h2>';
       html += '<div class="board time-night">' + boardHtml(board, { marks, selected, time: 'night' }) + '</div>';
-      html += '<p class="hint">' + (role === 'demon' ? '落とし穴を伏せるマスをタップ（もう一度で取り消し）。キャラは6〜8段目で動かせます。'
+      html += '<p class="hint">' + (traps ? '落とし穴を伏せるマスをタップ（もう一度で取り消し）。キャラは6〜8段目で動かせます。'
+        : role === 'demon' ? 'キャラを選んで、6〜8段目の緑のマスをタップすると移動できます。このままでも始められます。'
         : 'キャラを選んで、1〜3段目の緑のマスをタップすると移動できます。このままでも始められます。') + '</p>';
       if (notice) html += '<p class="hint warn">' + notice + '</p>';
-      if (role === 'demon') {
+      if (traps) {
         html += '<p><b>' + R.TRAPS.hole.name + ' ' + R.trapCost(draft) + ' / ' + R.TRAP_POINTS + '</b></p><div class="actions">';
         html += button('tool', icon('hole') + R.TRAPS.hole.name + '<small>-' + R.TRAPS.hole.damage + '</small>', { data: { tool: 'hole' }, cls: tool === 'hole' ? 'on' : '' });
         html += button('random', 'おまかせ') + button('clear', '全部消す') + '</div>';

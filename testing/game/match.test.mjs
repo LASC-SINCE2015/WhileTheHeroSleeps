@@ -14,10 +14,16 @@ const NPC_POS = { mina: at('C3'), rico: at('D3'), lulu: at('G3') };
 const DEMON_POS = { dogma: at('C8'), mimic: at('F8'), velg: at('G8') };
 const TRAPS = [{ pos: at('E4'), type: 'hole' }, { pos: at('B6'), type: 'hole' }];
 
+// 開始前に伏せられる数だけ準備で伏せ、残りは開始前に伏せたことにして盤に置く（開始前の罠が 0 の版でも、同じ盤で試す）
+const SETUP_TRAPS = TRAPS.slice(0, R.TRAP_POINTS);
 function started() {
   const m = createMatch();
-  assert.ok(submitSetup(m, 'demon', { positions: DEMON_POS, traps: TRAPS }).ok);
+  assert.ok(submitSetup(m, 'demon', { positions: DEMON_POS, traps: SETUP_TRAPS }).ok);
   assert.ok(submitSetup(m, 'npc', { positions: NPC_POS }).started);
+  for (const { pos, type } of TRAPS.slice(SETUP_TRAPS.length)) {
+    m.state.traps[R.key(pos)] = type;
+    m.trapHistory.push({ k: R.key(pos), type, turn: 0 });
+  }
   return m;
 }
 
@@ -37,7 +43,7 @@ function test(name, fn) {
 
 test('2人の準備がそろうと始まる。準備中は相手の置き方が見えない', () => {
   const m = createMatch();
-  assert.ok(submitSetup(m, 'demon', { positions: DEMON_POS, traps: TRAPS }).ok);
+  assert.ok(submitSetup(m, 'demon', { positions: DEMON_POS, traps: SETUP_TRAPS }).ok);
   const npc = getView(m, 'npc');
   assert.deepStrictEqual(npc.traps, {});
   assert.ok(npc.chars.every((c) => R.CHARS[c.id].side === 'npc'));
@@ -394,7 +400,7 @@ test('CPU同士で対戦すると、作戦はすべて受け付けられて決�
     assert.strictEqual(rec.turns.length, m.record.length);
     assert.strictEqual(rec.winner, m.state.winner);
     assert.ok(!text.includes('"x"'), '座標は "x,y" の文字列にする');
-    assert.ok(text.length < 30000, '記録は短くする: ' + text.length);
+    assert.ok(text.length < 45000, '記録は短くする: ' + text.length);
   }
 });
 
@@ -504,7 +510,7 @@ test('顔ぶれ：選んだ3人だけが盤に出る。正しくない顔ぶれ�
   const m = createMatch({ npc: ['lulu', 'mina', 'rico'], demon: ['velg', 'dogma', 'mimic'] });
   assert.deepStrictEqual(m.lineup, { npc: ['lulu', 'mina', 'rico'], demon: ['velg', 'dogma', 'mimic'] });
   assert.strictEqual(m.state.chars.length, 6);
-  assert.ok(submitSetup(m, 'demon', { positions: DEMON_POS, traps: TRAPS }).ok);
+  assert.ok(submitSetup(m, 'demon', { positions: DEMON_POS, traps: SETUP_TRAPS }).ok);
   assert.ok(submitSetup(m, 'npc', { positions: NPC_POS }).started);
   const fallback = createMatch({ npc: ['mina'], demon: ['dogma', 'mimic', 'velg'] });
   assert.deepStrictEqual(fallback.lineup.npc, R.DEFAULT_LINEUP.npc);

@@ -7,8 +7,8 @@ const ENTRANCE = { x: 3, y: 0 };
 const DOOR = { x: 3, y: SIZE - 1 };
 // 上 → 右 → 左 → 下（上は扉の側）
 const DIRS = [{ x: 0, y: 1 }, { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: -1 }];
-// 準備で伏せる落とし穴の数
-const TRAP_POINTS = 2;
+// 準備で伏せる落とし穴の数。0 なら開始前には伏せない（準備で罠を伏せるしくみは残してある。数を戻せば使える）
+const TRAP_POINTS = 0;
 // このターンが終わっても決着しなければ引き分け
 const DRAW_TURN = 40;
 const SIGHT = 5;
