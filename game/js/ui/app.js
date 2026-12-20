@@ -38,7 +38,8 @@ function header(view) {
   const level = view.hp <= 30 ? 'low' : view.hp <= 50 ? 'mid' : '';
   return '<header class="status"><div class="hpbar"><div class="hpfill ' + level + '" style="width:' + view.hp + '%"></div>' +
     '<span>勇者のHP ' + view.hp + '</span></div><div class="turn">' + view.turn + ' / ' + R.DRAW_TURN + 'ターン' +
-    '<small>回数回復まで' + (R.RECHARGE_EVERY - ((view.turn - 1) % R.RECHARGE_EVERY)) + '・ルル復活' + (view.reviveUsed ? '済' : '可') + '</small></div>' +
+    '<small>回数回復まで' + (R.RECHARGE_EVERY - ((view.turn - 1) % R.RECHARGE_EVERY)) +
+    (view.chars.some((c) => c.id === 'lulu') ? '・セーブ' + (view.hero.save ? 'あり' : 'なし') : '') + '</small></div>' +
     button('record', '記録', { cls: 'record' }) + '</header>';
 }
 
@@ -54,22 +55,31 @@ function titleScreen() {
       '<li>勇者は自分では動けない。毎ターン1マス、<b>視界5マス以内で一番近い「光るもの」</b>（回復弁当・宝箱・セーブの光・扉）へ勝手に歩く。何もなければ扉へ向かう</li>' +
       '<li>NPC側の勝ち：勇者が扉に着く。魔王軍の勝ち：勇者のHPが0になる。40ターンで引き分け</li>' +
       '<li>毎ターン、両陣営が同時に作戦を立てる。NPC側が先に動き、魔王軍はそのあとに動く</li>' +
-      '<li>NPC側は回復や宝箱で釣って扉へ導く。魔王軍は伏せた罠や偽の宝箱で削る</li></ul></details>' +
-      '<h2>1人で遊ぶ（相手はCPU）</h2>' + solo('npc', 'ミナ・リコ・ルル。勇者を扉まで届ける') +
-      solo('demon', 'ドグマ・ミミック・ヴェルグ。勇者のHPを0にする') +
+      '<li>NPC側は回復や宝箱で釣って扉へ導く。魔王軍は伏せた罠や偽の宝箱で削る</li>' +
+      '<li>試合の前に、各陣営6人から3人を選ぶ</li></ul></details>' +
+      '<h2>1人で遊ぶ（相手はCPU）</h2>' + solo('npc', '勇者を扉まで届ける') +
+      solo('demon', '勇者のHPを0にする') +
       '<h2>2人で遊ぶ</h2>' + button('new', '2人で対戦する<small>1台の端末を交互に使います</small>', { cls: 'big main' }) +
-      '<p class="note">キャラは固定です。</p>' +
       '<p class="version">ver ' + CONFIG.VERSION + '</p></section>',
     onAct: (act, data) => {
       markSeen();
-      match = createMatch();
       if (act === 'solo') {
-        cpu = createCpu(other(data.role));
-        submitSetup(match, cpu.role, cpu.setup());
-        show(setupScreen(data.role));
+        const role = data.role;
+        cpu = createCpu(other(role));
+        show(pickScreen(role, (mine) => {
+          const lineup = { [role]: mine, [cpu.role]: cpu.pick() };
+          match = createMatch(lineup);
+          submitSetup(match, cpu.role, cpu.setup(match.lineup));
+          show(revealScreen(() => show(setupScreen(role))));
+        }));
       } else {
         cpu = null;
-        handoff('demon', '開始前の準備をします。', () => show(setupScreen('demon')));
+        handoff('demon', '試合に出る3人を選びます。', () => show(pickScreen('demon', (demon) => {
+          handoff('npc', '試合に出る3人を選びます。', () => show(pickScreen('npc', (npc) => {
+            match = createMatch({ npc, demon });
+            show(revealScreen(() => handoff('demon', '開始前の準備をします。', () => show(setupScreen('demon')))));
+          })));
+        })));
       }
       return false;
     }
@@ -101,10 +111,64 @@ function handoff(role, message, next) {
   });
 }
 
+// ---- 3 人選び ----
+// キャラの説明のカード
+function charCard(id, on) {
+  const info = R.CHARS[id];
+  const common = info.wall ? '壁を作る' : info.warp ? '味方をワープ' : '2マス移動';
+  const line = (label, text) => (text ? '<li><b>' + label + '</b> ' + text + '</li>' : '');
+  return button('pick', '<span class="face">' + pieceImg(id, info.name) + '</span><span class="name">' + info.name + '<small>' + info.title + '・' + info.attr + '</small></span>' +
+    '<ul>' + line('共通', common + (info.move > 1 ? '' : '・移動1')) +
+    line(info.support.label + '（' + info.support.uses + '回）', info.support.note || '') +
+    line(info.interfere ? info.interfere.label : '', info.interfere ? info.interfere.note || '' : '') +
+    line('自動', info.passive || '') + '</ul>', { data: { id }, cls: 'card ' + info.side + (on ? ' on' : '') });
+}
+
+function pickScreen(role, done) {
+  const ids = Object.keys(R.CHARS).filter((id) => R.CHARS[id].side === role);
+  let chosen = [];
+  let notice = '';
+  return {
+    render: () => '<h2 class="side ' + role + '">' + R.SIDE_NAME[role] + 'の3人を選ぶ</h2>' +
+      '<p class="hint">試合に出る3人をタップしてください（' + chosen.length + ' / ' + R.PICKS + '）。相手の顔ぶれは、2人とも決めてから見られます。</p>' +
+      (notice ? '<p class="hint warn">' + notice + '</p>' : '') +
+      '<div class="cards">' + ids.map((id) => charCard(id, chosen.includes(id))).join('') + '</div>' +
+      '<div class="actions two">' + button('auto', 'おまかせ') + button('decide', 'この3人で決定', { cls: chosen.length === R.PICKS ? 'main' : 'pending', disabled: chosen.length !== R.PICKS }) + '</div>' +
+      legendHtml(),
+    onAct(act, data) {
+      notice = '';
+      if (act === 'pick') {
+        if (chosen.includes(data.id)) chosen = chosen.filter((x) => x !== data.id);
+        else if (chosen.length < R.PICKS) chosen.push(data.id);
+        else notice = '選べるのは3人までです。外したいキャラをもう一度タップしてください。';
+      } else if (act === 'auto') {
+        const rest = ids.filter((x) => !chosen.includes(x));
+        while (chosen.length < R.PICKS) chosen.push(rest.splice(Math.floor(Math.random() * rest.length), 1)[0]);
+      } else if (act === 'decide' && chosen.length === R.PICKS) {
+        done(chosen.slice());
+        return false;
+      }
+      return true;
+    }
+  };
+}
+
+// 両陣営の顔ぶれを、同時に見せる
+function revealScreen(next) {
+  const row = (role) => '<h3 class="side ' + role + '">' + R.SIDE_NAME[role] + '</h3><div class="lineup">' +
+    match.lineup[role].map((id) => '<span>' + pieceImg(id, R.CHARS[id].name) + '<small>' + R.CHARS[id].name + '</small></span>').join('') + '</div>';
+  return {
+    render: () => '<section class="center reveal"><h2>顔ぶれ</h2>' + row('npc') + row('demon') +
+      '<p class="note">' + (cpu ? '' : '2人で一緒に見てください。') + 'このあと、開始前の準備をします。</p>' +
+      button('go', '準備へ進む', { cls: 'big main' }) + '</section>',
+    onAct: () => { next(); return false; }
+  };
+}
+
 // ---- 準備 ----
 function setupScreen(role) {
-  const base = R.newGame();
-  const draft = R.newGame();
+  const base = R.newGame(match.lineup);
+  const draft = R.newGame(match.lineup);
   const mine = draft.chars.filter((c) => R.CHARS[c.id].side === role);
   draft.chars = mine;
   if (role === 'npc') draft.traps = {};
@@ -124,14 +188,12 @@ function setupScreen(role) {
       board.sense = {};
       let html = '<h2 class="side ' + role + '">' + R.SIDE_NAME[role] + 'の準備</h2>';
       html += '<div class="board time-night">' + boardHtml(board, { marks, selected, time: 'night' }) + '</div>';
-      html += '<p class="hint">' + (role === 'demon' ? '罠を選んでマスをタップ（もう一度で取り消し）。キャラは6〜8段目で動かせます。'
+      html += '<p class="hint">' + (role === 'demon' ? '落とし穴を伏せるマスをタップ（もう一度で取り消し）。キャラは6〜8段目で動かせます。'
         : 'キャラを選んで、1〜3段目の緑のマスをタップすると移動できます。このままでも始められます。') + '</p>';
       if (notice) html += '<p class="hint warn">' + notice + '</p>';
       if (role === 'demon') {
-        html += '<p><b>罠ポイント ' + R.trapCost(draft) + ' / ' + R.TRAP_POINTS + '</b></p><div class="actions">';
-        for (const t of ['hole', 'encounter', 'dummy']) {
-          html += button('tool', icon(t) + R.TRAPS[t].name + '<small>' + R.TRAPS[t].cost + 'ポイント</small>', { data: { tool: t }, cls: tool === t ? 'on' : '' });
-        }
+        html += '<p><b>' + R.TRAPS.hole.name + ' ' + R.trapCost(draft) + ' / ' + R.TRAP_POINTS + '</b></p><div class="actions">';
+        html += button('tool', icon('hole') + R.TRAPS.hole.name + '<small>-' + R.TRAPS.hole.damage + '</small>', { data: { tool: 'hole' }, cls: tool === 'hole' ? 'on' : '' });
         html += button('random', 'おまかせ') + button('clear', '全部消す') + '</div>';
       }
       html += '<div class="tabs">' + mine.map((c) => button('place', pieceImg(c.id, '') + R.CHARS[c.id].name, {
@@ -145,7 +207,7 @@ function setupScreen(role) {
       if (here) { tool = 'char'; selected = here.id; }
       else if (tool === 'char') {
         if (selected && R.canSetChar(draft, selected, p)) { R.charById(draft, selected).pos = p; selected = null; }
-      } else if (!R.toggleSetupTrap(draft, p, tool)) notice = 'そこには置けないか、罠ポイントが足りません';
+      } else if (!R.toggleSetupTrap(draft, p, tool)) notice = 'そこには置けないか、もう' + R.TRAP_POINTS + 'つ伏せています';
     },
     onAct(act, data) {
       notice = '';
