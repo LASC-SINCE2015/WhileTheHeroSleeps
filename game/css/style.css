@@ -56,7 +56,6 @@ button.side-pick.demon { background: var(--demon); border-color: var(--demon); }
 .walker .token img { transform-origin: 50% 90%; }
 .cell { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-right: 1px solid rgba(40, 28, 18, .35); border-bottom: 1px solid rgba(40, 28, 18, .35); border-radius: 0; background: transparent; color: #222; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .cell.noentry { background: repeating-linear-gradient(45deg, transparent 0 4px, rgba(30, 20, 12, .22) 4px 6px); }
-.cell.visited { background: rgba(20, 16, 30, .36); }
 .cell.gate { background: rgba(255, 214, 110, .28); }
 .cell.path { background: rgba(80, 220, 130, .42); }
 .cell.wall { background: rgba(20, 14, 10, .35); }

@@ -37,7 +37,6 @@ export function boardHtml(board, extra = {}) {
       const k = R.key(p);
       const cls = ['cell'];
       if (R.noEntry(p)) cls.push('noentry');
-      if (board.hero.visited.includes(k)) cls.push('visited');
       if (R.same(p, R.DOOR)) cls.push('gate');
       if (has(marks.option || [], p)) cls.push('option');
       if (has(marks.target || [], p)) cls.push('target');

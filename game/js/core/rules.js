@@ -238,7 +238,7 @@ function targetCells(s, id, kind, from = charById(s, id).pos) {
   }
   const spec = CHARS[id].support;
   if (!spec) return [];
-  // 物は、勇者がいなければ通ったマスにも置ける。罠は通ったマスに置けない
+  // 物も罠も、勇者がいなければ通ったマスにも置ける
   return adjacent.filter((p) => !same(p, DOOR) && !same(p, s.hero.pos) &&
     !s.items[key(p)] && !wallAt(s, p) && !(spec.trap && s.traps[key(p)]) && !occupied(s, p, id));
 }
