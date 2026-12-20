@@ -14,8 +14,11 @@ export function viewFor(state, role) {
   if (role !== 'demon') {
     for (const k of Object.keys(view.traps)) if (!view.revealed.includes(k)) delete view.traps[k];
   }
-  // 足止め縄：仕掛けた NPC 側だけ
-  if (role !== 'npc') view.snares = [];
+  // 足止め縄と予言：NPC 側だけ
+  if (role !== 'npc') {
+    view.snares = [];
+    view.hero.prophecy = null;
+  }
   // 「！」の数：NPC 側だけ。場所は分からないので、数だけを渡す
   if (role === 'npc') {
     for (const c of state.chars) if (CHARS[c.id].side === 'npc') view.sense[c.id] = sense(state, c.id);

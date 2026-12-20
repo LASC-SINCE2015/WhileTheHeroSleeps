@@ -65,6 +65,20 @@ node tools/convert_art.js
 | ヴェルグ | a charming demon king figurine from a cozy fantasy RPG, an adult man, dark purple hair, two curved black horns, pale lavender skin, black high-collared cape with red lining, arms crossed, small smug smile. |
 | 勇者 | the young hero of a retro fantasy RPG, a boy adventurer with messy golden-brown hair, a blue tunic, short red cape, brown boots, a small round shield and a short toy-like sword on his back, innocent determined smile. |
 
+### 盤のコマ：追加の 6 人とカエル（まだ作っていない。ミナの盤用の絵を添付して使う案）
+
+上と同じ前置きと終わりの文の間に入れます。絵ができるまでは、ゲームでは頭文字の丸いコマ（カエルは仮の顔）を出しています。できたら `chibi/` に `pru` `paka` `yomi` `ishi` `gob` `nene` `frog` の名前で置き、`game/js/ui/art.js` の `PIECES` に id を足します。
+
+| キャラ | 説明の文 |
+|---|---|
+| ぷる | a round, wobbly blue slime monster with a glossy jelly body, big shiny eyes and a happy open smile, small droplet-shaped tuft on top, sturdy and bouncy like it could hug and protect someone. Cute, not scary.（人間ではないことを明記） |
+| パカ（行商人） | a cheerful young adult traveling merchant from a fantasy RPG, brown bandana and a patched travel cloak, a huge wooden backpack stuffed with goods, holding up a small wooden treasure chest with both hands, friendly salesperson grin. |
+| ヨミ | a kind old fortune-teller grandmother from a fantasy RPG, small and hunched, long grey hair in a bun, purple shawl with star patterns, round spectacles, holding a glowing crystal ball, mysterious knowing smile. |
+| イシ | a small, sturdy stone golem from a fantasy RPG made of rounded grey boulders with moss patches, glowing amber eyes, thick arms, holding a rock above its head, calm and dependable expression. Cute, not scary. |
+| ゴブ | a sleepy night-shift goblin from a fantasy RPG, green skin, big pointy ears, a striped knitted cap, a worn work apron, carrying a wooden crate on his shoulder, tired but mischievous grin.（背景は青 `#0000FF`） |
+| ネネ | an apprentice witch from a fantasy RPG, an adult young woman, oversized pointed black hat, short purple cape, holding a bubbling round potion flask with a slightly worried, clumsy smile. Modest outfit. |
+| カエル（カエル化したNPC） | a cute round green frog with big glossy eyes, pink cheeks and a small crown-like tuft, sitting and looking surprised. Cute, simple silhouette.（背景は青 `#0000FF`） |
+
 ### 能力の絵：ほかの 5 人（それぞれの盤用の絵を添付）
 
 前置き：`Generate an image. Use the attached chibi figurine only as a design reference (...). Create a stunning, photogenic special-skill illustration for a fantasy RPG in a highly polished semi-realistic 3D animated-film look with dramatic cinematic lighting, normal (not chibi) proportions.` 終わりは、盤用と同じ単色の背景と「文字を入れない」の指定です。

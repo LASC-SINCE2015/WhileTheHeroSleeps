@@ -109,7 +109,7 @@ function abilityOptions(view, side) {
         const cells = R.targetCells(board, c.id, kind);
         for (const cell of cells) {
           if (kind === 'warp') for (const t of team) list.push([...before, { type: 'ability', action: { actor: c.id, kind, cell, target: t.id } }]);
-          else if (kind === 'interfere' && R.CHARS[c.id].interfere?.type === 'attr') {
+          else if (kind === 'interfere') {
             const o = R.charAt(board, cell);
             if (o) list.push([...before, { type: 'ability', action: { actor: c.id, kind, target: o.id } }]);
           } else list.push([...before, { type: 'ability', action: { actor: c.id, kind, cell } }]);
@@ -206,10 +206,8 @@ export function setupFor(persona, side) {
       const i = cells.findIndex((p) => (left -= route(p)) < 0);
       return cells.splice(i < 0 ? 0 : i, 1)[0];
     };
-    // 初心者は、ダミーで枠を使い切りがち。罠好きはバグ穴を多めに
-    const mix = persona.habit.loveTraps ? ['hole', 'hole', 'encounter', 'encounter']
-      : L.has('hpMatters') ? ['hole', 'hole', 'encounter', 'dummy', 'dummy']
-      : ['dummy', 'dummy', 'dummy', 'encounter', 'encounter', 'encounter'];
+    // 0.2.0 から、開始前に伏せられるのは落とし穴だけ（今の版は 0 個）
+    const mix = ['hole', 'hole', 'hole'];
     for (const type of mix) R.toggleSetupTrap(draft, draw(), type);
   }
   return {

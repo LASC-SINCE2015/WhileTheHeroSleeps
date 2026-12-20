@@ -11,6 +11,8 @@ export function createPlanner(view, role) {
   let selected = null;
   let mode = null;
   let warpWho = null;
+  // 荷運びで選んだ、運ぶ物のマス
+  let haulFrom = null;
   let notice = '';
   // 直前のタップで歩いたコマ。画面を描き直したあとに 1 回だけ歩かせる
   let walks = null;
@@ -23,7 +25,8 @@ export function createPlanner(view, role) {
   const movePath = (id) => (moveIndex(id) >= 0 ? ops[moveIndex(id)].path : []);
   const beforeMove = (id) => boardAfter(moveIndex(id) < 0 ? ops : ops.slice(0, moveIndex(id)));
   const beforeAbility = () => boardAfter(ops.filter((op) => op.type !== 'ability'));
-  const cannotMove = (c) => c.rest || c.rooted;
+  const cannotMove = (c) => c.rest || c.rooted || c.confused;
+  const isHaul = (id) => mode === 'support' && R.CHARS[id].support?.act === 'haul';
   // ワープで飛ばされるキャラは、移動を決めていなくてもよい
   const warped = (id) => Boolean(ability()) && ability().kind === 'warp' && ability().target === id;
   const moveDecided = (c) => cannotMove(c) || Boolean(stay[c.id]) || moveIndex(c.id) >= 0 || warped(c.id);
@@ -34,6 +37,7 @@ export function createPlanner(view, role) {
     selected = id;
     mode = next;
     warpWho = null;
+    haulFrom = null;
   }
 
   const select = (id) => pickMode(id, cannotMove(R.charById(view, id)) || moveIndex(id) >= 0 ? null : 'move');
@@ -53,6 +57,7 @@ export function createPlanner(view, role) {
     if (a.kind === 'warp') return info.name + '：' + R.CHARS[a.target].name + ' をワープ';
     if (a.kind === 'snare') return info.name + '：足止め縄を仕掛ける';
     if (a.kind === 'wall') return info.name + '：壁を作る';
+    if (a.kind === 'support' && info.support.act === 'haul') return info.name + '：' + info.support.label;
     const what = a.kind === 'support' ? info.support.label : info.interfere.label;
     return info.name + '：' + what + (a.target ? ' → ' + R.CHARS[a.target].name : '');
   }
@@ -64,6 +69,7 @@ export function createPlanner(view, role) {
     if (mode === 'move') return { option: R.stepOptions(beforeMove(selected), selected, movePath(selected)) };
     const board = beforeAbility();
     if (mode === 'warp' && !warpWho) return { target: team.map((c) => R.charById(board, c.id).pos) };
+    if (isHaul(selected) && haulFrom) return { target: R.haulDestinations(board, R.charById(board, selected).pos, haulFrom) };
     return { target: R.targetCells(board, selected, mode) };
   }
 
@@ -87,9 +93,12 @@ export function createPlanner(view, role) {
     } else if (mode === 'warp' && has(marks.target || [], p)) {
       if (!warpWho) warpWho = R.charAt(beforeAbility(), p).id;
       else setAbility({ actor: selected, kind: 'warp', target: warpWho, cell: p });
+    } else if (isHaul(selected) && has(marks.target || [], p)) {
+      if (!haulFrom) haulFrom = p;
+      else setAbility({ actor: selected, kind: 'support', cell: haulFrom, to: p });
     } else if (mode && mode !== 'move' && has(marks.target || [], p)) {
       const action = { actor: selected, kind: mode };
-      if (mode === 'interfere' && R.CHARS[selected].interfere.type === 'attr') action.target = R.charAt(beforeAbility(), p).id;
+      if (mode === 'interfere') action.target = R.charAt(beforeAbility(), p).id;
       else action.cell = p;
       setAbility(action);
     } else if (here && R.CHARS[here.id].side === role) select(here.id);
@@ -131,11 +140,15 @@ export function createPlanner(view, role) {
   function hint() {
     if (!selected) return 'キャラを選んでください。行動は操作した順に実行されます。';
     const name = R.CHARS[selected].name;
-    if (mode === 'move') return name + '：緑のマスを1歩ずつタップ（最大' + R.CHARS[selected].move + '歩）';
+    if (mode === 'move') return name + '：緑のマスを1歩ずつタップ（最大' + R.moveLimit(R.charById(view, selected)) + '歩）';
     if (mode === 'warp') return warpWho ? R.CHARS[warpWho].name + ' の行き先をタップ' : 'ワープさせる味方をタップ';
-    if (mode === 'interfere' && role === 'demon' && R.CHARS[selected].interfere.type === 'attr') {
-      return '相手をタップ。NPCは先に動くので、そのとき隣にいないと不発です';
+    if (isHaul(selected)) return haulFrom ? 'ずらす先をタップ' : '運ぶ物のマスをタップ';
+    const spec = R.CHARS[selected].interfere;
+    if (mode === 'interfere' && spec?.ally) return '味方をタップ';
+    if (mode === 'interfere' && role === 'demon') {
+      return '相手をタップ。NPCは先に動くので、そのとき' + (R.reach(selected) > 1 ? R.reach(selected) + 'マス以内' : '隣') + 'にいないと不発です';
     }
+    if (mode === 'interfere') return '相手をタップ';
     if (mode) return name + '：橙のマスをタップ';
     return name + '：することを選んでください';
   }
@@ -158,18 +171,24 @@ export function createPlanner(view, role) {
     let html = '';
     if (c.rest) return '<p class="note">このターンは休み（' + c.restReason + '）</p>';
     if (c.rooted) html += '<p class="note">このターンは移動できない（' + c.restReason + '）</p>';
+    if (c.frog) html += '<p class="note">カエルになっている。能力も足止め縄も使えず、移動は1マスまで</p>';
+    if (c.confused) html += '<p class="note">混乱している。このターンはランダムに歩く</p>';
     if (info.passive) html += '<p class="note"><span class="tag auto">自動</span> ' + info.passive + '</p>';
+    // 能力の説明
+    const about = [info.support && info.support.note && '<b>' + info.support.label + '</b>（勇者へ）：' + info.support.note,
+      info.interfere && info.interfere.note && '<b>' + info.interfere.label + '</b>（' + (info.interfere.ally ? '味方へ' : '相手へ') + '）：' + info.interfere.note].filter(Boolean);
+    if (about.length) html += '<p class="note">' + about.join('<br>') + '</p>';
     html += '<div class="actions">';
-    html += button('move', moveIndex(c.id) >= 0 ? '移動し直す' : '移動', { cls: on('move'), disabled: c.rooted });
-    html += button('stay', 'その場に残る', { cls: stay[c.id] ? 'on' : '', disabled: c.rooted });
-    if (info.support) html += button('support', info.support.label + '<small>残り' + c.uses + '</small>', { cls: on('support'), disabled: !R.canSupport(c) });
+    html += button('move', moveIndex(c.id) >= 0 ? '移動し直す' : '移動', { cls: on('move'), disabled: c.rooted || c.confused });
+    html += button('stay', 'その場に残る', { cls: stay[c.id] ? 'on' : '', disabled: c.rooted || c.confused });
+    if (info.support) html += button('support', info.support.label + '<small>残り' + c.uses + '</small>', { cls: on('support'), disabled: c.frog || !R.canSupport(c) || !R.targetCells(beforeAbility(), c.id, 'support').length });
     if (info.interfere) {
       const noTarget = !R.targetCells(beforeAbility(), c.id, 'interfere').length;
-      html += button('interfere', info.interfere.label + '<small>' + (noTarget ? '対象なし' : '干渉') + '</small>', { cls: on('interfere'), disabled: noTarget });
+      html += button('interfere', info.interfere.label + '<small>' + (noTarget ? '対象なし' : info.interfere.ally ? '味方へ' : '相手へ') + '</small>', { cls: on('interfere'), disabled: c.frog || noTarget });
     }
-    if (role === 'npc') html += button('snare', '足止め縄<small>回数無限</small>', { cls: on('snare') });
-    if (info.wall) html += button('wall', info.wall.label + '<small>残り' + c.wall + '</small>', { cls: on('wall'), disabled: c.wall <= 0 });
-    if (info.warp) html += button('warp', info.warp.label + '<small>残り' + c.warp + '</small>', { cls: on('warp'), disabled: c.warp <= 0 });
+    if (role === 'npc') html += button('snare', '足止め縄<small>回数無限</small>', { cls: on('snare'), disabled: c.frog });
+    if (info.wall) html += button('wall', info.wall.label + '<small>残り' + c.wall + '</small>', { cls: on('wall'), disabled: c.frog || c.wall <= 0 });
+    if (info.warp) html += button('warp', info.warp.label + '<small>残り' + c.warp + '</small>', { cls: on('warp'), disabled: c.frog || c.warp <= 0 });
     return html + '</div>';
   }
 
@@ -196,6 +215,7 @@ export function createPlanner(view, role) {
       pick: action ? { cell: action.cell || R.charById(shown, action.target).pos, order: abilityIndex() + 1 } : null,
       forecast,
       selected: warpWho || selected,
+      haulFrom,
       todo: team.filter((c) => !moveDecided(c)).map((c) => c.id)
     }) + '</div>';
     out += '<p class="hint">' + hint() + '</p>';

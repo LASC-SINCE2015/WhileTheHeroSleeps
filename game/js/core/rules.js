@@ -7,7 +7,8 @@ const ENTRANCE = { x: 3, y: 0 };
 const DOOR = { x: 3, y: SIZE - 1 };
 // 上 → 右 → 左 → 下（上は扉の側）
 const DIRS = [{ x: 0, y: 1 }, { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: -1 }];
-const TRAP_POINTS = 12;
+// 準備で伏せる落とし穴の数。0 なら開始前には伏せない（準備で罠を伏せるしくみは残してある。数を戻せば使える）
+const TRAP_POINTS = 0;
 // このターンが終わっても決着しなければ引き分け
 const DRAW_TURN = 40;
 const SIGHT = 5;
@@ -18,49 +19,84 @@ const RECHARGE_EVERY = 3;
 const WALL_MAX = 5;
 
 const TRAPS = {
-  hole: { name: 'バグ穴', cost: 4, damage: 45 },
-  encounter: { name: 'エンカウント', cost: 2, damage: 30 },
-  dummy: { name: 'ダミー', cost: 1, damage: 0 },
+  // cost は準備で伏せるときの数え方。呪いは能力でだけ置く
+  hole: { name: '落とし穴', cost: 1, damage: 45 },
   curse: { name: '呪い', cost: null, damage: 10 }
 };
 const ITEMS = {
   // passable: キャラは通れて、上にいても何も起きない。life: 置いてから消えるまでのターン数
   lunch: { name: '回復弁当', hp: 30, group: 'heal', passable: true, life: 3 },
-  chest: { name: '宝箱', hp: 10, group: 'chest' },
+  // 本物の宝箱は、開けるとアイテムが 1 つ出る（HP は変わらない）
+  chest: { name: '宝箱', hp: 0, group: 'chest' },
   fake: { name: '偽の宝箱', hp: -20, group: 'chest' },
-  save: { name: 'セーブの光', hp: 20, group: 'heal', passable: true, life: 3 }
+  // 回復はしない。勇者が踏むと、その場所がセーブポイントになる
+  save: { name: 'セーブの光', hp: 0, group: 'heal', passable: true, life: 3 }
+};
+// 宝箱から出るアイテム。回復薬はすぐ効き、ほかは次のターンだけ効く
+const GEAR = {
+  potion: { name: '回復薬', hp: 40 },
+  boots: { name: 'ブーツ', note: '次のターン、2マス進む' },
+  sword: { name: '剣', note: '次のターン、隣の魔王軍を2体まで休ませる' },
+  armor: { name: '鎧', note: '次のターン、ダメージを受けない' }
+};
+const GEAR_TYPES = Object.keys(GEAR);
+// 復活したときの HP
+const REVIVE_HP = 50;
+
+// 属性ごとの共通スキル。力は壁、技は 2 マス移動、魔はワープ
+const COMMON = {
+  力: { move: 1, wall: { label: '壁を作る', uses: 3 } },
+  技: { move: 2 },
+  魔: { move: 1, warp: { label: '味方をワープ', uses: 1 } }
 };
 
-// interfere.type: 'attr' は相手キャラに効く、'object' は隣の物を消す
-const CHARS = {
-  mina: { name: 'ミナ', side: 'npc', attr: '力', move: 1,
-    support: { label: '回復弁当を置く', uses: 3, item: 'lunch' },
-    interfere: { label: '2マス押し出す', type: 'attr', effect: 'push', distance: 2 },
-  wall: { label: '壁を作る', uses: 3 } },
-  rico: { name: 'リコ', side: 'npc', attr: '技', move: 2,
-    // 常時発動。応援はなく、通ったマスの勇者向けの罠が見えるようになる
-  support: null, finder: true,
-  passive: '通ったマスの勇者向けの罠が見えるようになる',
-    interfere: { label: '偽の宝箱か敵の壁を消す', type: 'object', targets: ['fake', 'wall'] } },
-  lulu: { name: 'ルル', side: 'npc', attr: '魔', move: 1,
-    support: { label: 'セーブの光を置く', uses: 2, item: 'save' },
-    interfere: { label: '結界で足止め', type: 'attr', effect: 'root' },
-  warp: { label: '味方をワープ', uses: 1 } },
-  dogma: { name: 'ドグマ', side: 'demon', attr: '力', move: 1,
-    support: { label: 'バグ穴を伏せる', uses: 2, trap: 'hole' },
-    interfere: { label: '3マス吹っ飛ばす', type: 'attr', effect: 'push', distance: 3 },
-  wall: { label: '壁を作る', uses: 3 } },
-  mimic: { name: 'ミミック', side: 'demon', attr: '技', move: 2,
-    support: { label: '偽の宝箱を置く', uses: 2, item: 'fake' },
-    interfere: { label: '宝箱か光を食べる', type: 'object', targets: ['chest', 'save'] },
-  // 常時発動。入ったマスのこの物を食べる
-  eats: ['lunch'], passive: '回復弁当のマスを通ると食べる' },
-  velg: { name: 'ヴェルグ', side: 'demon', attr: '魔', move: 1,
-    support: { label: '呪いを伏せる', uses: 2, trap: 'curse' },
-    // 干渉はない
-  interfere: null,
-  warp: { label: '味方をワープ', uses: 1 } }
+// support は勇者に作用する能力（回数あり）、interfere は相手か味方のチームに作用する能力（回数なし）。
+// support.act: item（物を置く）、trap（罠を伏せる）、guard、clear、prophecy、rock、potion、haul
+// interfere.effect: push、press、swap、bribe、root、confuse、pilfer、command、frog。range は届く距離（省くと隣）
+const BASE = {
+  mina: { name: 'ミナ', side: 'npc', attr: '力', title: '宿屋の看板娘',
+    support: { label: '回復弁当を置く', uses: 3, act: 'item', item: 'lunch' },
+    interfere: { label: '2マス押し出す', effect: 'push', distance: 2 } },
+  pru: { name: 'ぷる', side: 'npc', attr: '力', title: 'スライム',
+    support: { label: 'ぷるぷるガード', uses: 3, act: 'guard', note: '隣の勇者がこのターンに踏んだ罠を吸い込み、ダメージを0にする' },
+    interfere: { label: 'のしかかり', effect: 'press', note: '隣の敵と一緒に、次のターン休む' } },
+  rico: { name: 'リコ', side: 'npc', attr: '技', title: '盗賊見習い', finder: true,
+    passive: '通ったマスの勇者向けの罠が見えるようになる',
+    support: { label: '罠や偽の宝箱を消す', uses: 3, act: 'clear', note: '隣の見つけた罠・偽の宝箱・敵の壁を消す' },
+    interfere: { label: 'すり替え', effect: 'swap', note: '隣の敵と位置を入れ替える' } },
+  paka: { name: 'パカ', side: 'npc', attr: '技', title: '行商人',
+    support: { label: '宝箱を置く', uses: 3, act: 'item', item: 'chest' },
+    interfere: { label: '買収', effect: 'bribe', note: '隣の魔王軍は、このターンと次のターン、NPCを攻撃しない' } },
+  lulu: { name: 'ルル', side: 'npc', attr: '魔', title: 'セーブポイントの精霊',
+    support: { label: 'セーブの光を置く', uses: 2, act: 'item', item: 'save', noRecharge: true },
+    passive: '勇者が最後に踏んだセーブの光の場所で、HP' + 50 + 'で復活する',
+    interfere: { label: '結界で足止め', effect: 'root', note: '隣の敵は次のターン移動できない' } },
+  yomi: { name: 'ヨミ', side: 'npc', attr: '魔', title: '占いのおばば',
+    support: { label: '予言', uses: 2, act: 'prophecy', note: '勇者の隣のマスを1つ選ぶと、勇者は次の一歩でそこへ進む。魔王軍には見えない' },
+    interfere: { label: '混乱', effect: 'confuse', note: '隣の敵は、次のターンの移動がランダムになる' } },
+  dogma: { name: 'ドグマ', side: 'demon', attr: '力', title: 'オーク隊長',
+    support: { label: '落とし穴を伏せる', uses: 2, act: 'trap', trap: 'hole' },
+    interfere: { label: '3マス吹っ飛ばす', effect: 'push', distance: 3 } },
+  ishi: { name: 'イシ', side: 'demon', attr: '力', title: 'ゴーレム', steady: true,
+    passive: 'どっしり：NPC側の能力と足止め縄が効かない',
+    support: { label: '岩投げ', uses: 3, act: 'rock', damage: 15, note: '隣の勇者に-15' },
+    interfere: null },
+  mimic: { name: 'ミミック', side: 'demon', attr: '技', title: '宝箱のふりをする魔物',
+    support: { label: '偽の宝箱を置く', uses: 2, act: 'item', item: 'fake' },
+    // 常時発動。入ったマスのこの物を食べる。宝箱のマスにも入れる
+    eats: ['lunch', 'chest', 'save'], passive: '通ったマスの回復弁当・宝箱・セーブの光を食べる',
+    interfere: null },
+  gob: { name: 'ゴブ', side: 'demon', attr: '技', title: '夜勤ゴブリン',
+    support: { label: '荷運び', uses: 3, act: 'haul', note: '隣の物・壁・罠を、ゴブのいる向き以外へ1マスずらす' },
+    interfere: { label: 'ちょろまかし', effect: 'pilfer', note: '隣のNPCの能力の回数を1減らす' } },
+  velg: { name: 'ヴェルグ', side: 'demon', attr: '魔', title: '魔王',
+    support: { label: '呪いを伏せる', uses: 2, act: 'trap', trap: 'curse' },
+    interfere: { label: '号令', effect: 'command', range: 2, ally: true, note: '2マス以内の味方1体の能力の回数を1戻す' } },
+  nene: { name: 'ネネ', side: 'demon', attr: '魔', title: '見習い魔女',
+    support: { label: 'あやしい薬', uses: 3, act: 'potion', range: 2, note: '2マス以内の勇者に-25、-10、+10のどれか' },
+    interfere: { label: 'カエル化', effect: 'frog', range: 2, note: '2マス以内のNPCは、次のターン能力も足止め縄も使えず、移動は1マスまで' } }
 };
+const CHARS = Object.fromEntries(Object.entries(BASE).map(([id, c]) => [id, { ...COMMON[c.attr], ...c }]));
 const SIDE_NAME = { npc: 'NPC側', demon: '魔王軍' };
 
 const key = (p) => p.x + ',' + p.y;
@@ -73,19 +109,38 @@ const add = (p, d) => ({ x: p.x + d.x, y: p.y + d.y });
 const neighbors = (p) => DIRS.map((d) => add(p, d)).filter(inBoard);
 const noEntry = (p) => dist(p, ENTRANCE) <= 1 || dist(p, DOOR) <= 1;
 
-function newGame() {
-  // 何もしないと勇者が通る E 列は空けておく
-  const start = { mina: [1, 2], rico: [2, 2], lulu: [5, 2], dogma: [1, 5], mimic: [4, 5], velg: [5, 5] };
+// 選ぶ人数と、選ばなかったときの顔ぶれ（今の版の 3 人ずつ）
+const PICKS = 3;
+const DEFAULT_LINEUP = { npc: ['mina', 'rico', 'lulu'], demon: ['dogma', 'mimic', 'velg'] };
+// 準備の初めの位置の列。選んだ順に左から並べる（NPC 側は、何もしないと勇者が通る E 列を空けておく）
+const START_COLUMNS = { npc: [1, 2, 5], demon: [1, 4, 5] };
+
+// その陣営の顔ぶれとして正しいか（その陣営のキャラを、重ならずに PICKS 人）
+function validPicks(side, ids) {
+  return Array.isArray(ids) && ids.length === PICKS && new Set(ids).size === PICKS &&
+    ids.every((id) => Boolean(CHARS[id]) && CHARS[id].side === side);
+}
+
+function newGame(lineup = DEFAULT_LINEUP) {
+  const ids = ['npc', 'demon'].flatMap((side) => (validPicks(side, lineup[side]) ? lineup[side] : DEFAULT_LINEUP[side]));
+  const start = (id) => {
+    const side = CHARS[id].side;
+    const order = (validPicks(side, lineup[side]) ? lineup[side] : DEFAULT_LINEUP[side]).indexOf(id);
+    return { x: START_COLUMNS[side][order], y: side === 'npc' ? 2 : SIZE - 3 };
+  };
   return {
     phase: 'setup',
     turn: 1,
     hp: 100,
-    hero: { pos: { ...ENTRANCE }, visited: [key(ENTRANCE)], cursed: false },
-    chars: Object.keys(CHARS).map((id) => ({
-      id, pos: { x: start[id][0], y: start[id][1] }, uses: CHARS[id].support ? CHARS[id].support.uses : 0,
+    // save: 最後に踏んだセーブの光のマス。guard / prophecy は、そのターンだけ効く助け。gear は宝箱から出たアイテム
+    hero: { pos: { ...ENTRANCE }, visited: [key(ENTRANCE)], cursed: false, save: null, guard: 0, prophecy: null, gear: null },
+    chars: ids.map((id) => ({
+      id, pos: start(id), uses: CHARS[id].support ? CHARS[id].support.uses : 0,
       warp: CHARS[id].warp ? CHARS[id].warp.uses : 0,
       wall: CHARS[id].wall ? CHARS[id].wall.uses : 0,
       rest: false, rooted: false, nextRest: false, nextRooted: false, restReason: '', nextReason: '',
+      // カエル化（能力なし・移動 1 まで）、混乱（移動がランダム）、買収（NPC を攻撃しない）
+      frog: false, nextFrog: false, confused: false, nextConfused: false, bribed: false, nextBribed: false,
       // このターン、足止め縄にかかった。残りの行動ができず、隣の NPC も攻撃できない
       stunned: false
     })),
@@ -97,6 +152,8 @@ function newGame() {
     items: {},
     // 時間で消える物の、最後に残っているターン
     expires: {},
+    // 復活した回数
+    revives: 0,
     reviveUsed: false,
     winner: null,
     log: []
@@ -107,9 +164,11 @@ const charById = (s, id) => s.chars.find((c) => c.id === id);
 const charAt = (s, p) => s.chars.find((c) => same(c.pos, p));
 const wallAt = (s, p) => s.walls.find((w) => w.k === key(p));
 // キャラが入れない物（宝箱）があるか
-const blockingItem = (s, p) => {
+// id を渡すと、そのキャラが食べられる物はじゃまにならない（ミミックは宝箱のマスに入れる）
+const blockingItem = (s, p, id) => {
   const item = s.items[key(p)];
-  return Boolean(item) && !ITEMS[item].passable;
+  if (!item || ITEMS[item].passable) return false;
+  return !(id && (CHARS[id].eats || []).includes(item));
 };
 
 // 勇者が扉まで行けるか。壁だけをよけて歩く。キャラは無視する。
@@ -146,6 +205,7 @@ function canSetTrap(s, p) {
 // 同じ種類をもう一度指定すると取り消す
 function toggleSetupTrap(s, p, type) {
   const k = key(p);
+  if (!TRAPS[type] || TRAPS[type].cost === null) return false;
   if (s.traps[k] === type) { delete s.traps[k]; return true; }
   if (!canSetTrap(s, p)) return false;
   const refund = s.traps[k] ? TRAPS[s.traps[k]].cost : 0;
@@ -156,7 +216,7 @@ function toggleSetupTrap(s, p, type) {
 
 function randomTraps(s, random = Math.random) {
   s.traps = {};
-  const types = ['hole', 'encounter', 'dummy'];
+  const types = ['hole'];
   for (let i = 0; i < 500 && trapCost(s) < TRAP_POINTS; i++) {
     const p = { x: Math.floor(random() * SIZE), y: 2 + Math.floor(random() * (SIZE - 3)) };
     if (s.traps[key(p)]) continue;
@@ -200,12 +260,17 @@ function occupied(s, p, id) {
   return CHARS[id].side === 'npc' || CHARS[other.id].side === 'demon';
 }
 
+// そのターンに歩ける歩数。カエルは 1 歩まで
+const moveLimit = (c) => (c.frog ? 1 : CHARS[c.id].move);
+// 相手チームへの能力が届く距離
+const reach = (id) => (CHARS[id].interfere && CHARS[id].interfere.range) || 1;
+
 // 次の 1 歩に選べるマス。path は、このキャラがここまでに選んだマス。
 function stepOptions(s, id, path) {
   const c = charById(s, id);
-  if (c.rest || c.rooted || path.length >= CHARS[id].move) return [];
+  if (c.rest || c.rooted || c.confused || path.length >= moveLimit(c)) return [];
   const from = path.length ? path[path.length - 1] : c.pos;
-  return neighbors(from).filter((p) => !noEntry(p) && !same(p, s.hero.pos) && !blockingItem(s, p) && !wallAt(s, p) &&
+  return neighbors(from).filter((p) => !noEntry(p) && !same(p, s.hero.pos) && !blockingItem(s, p, id) && !wallAt(s, p) &&
     !occupied(s, p, id));
 }
 
@@ -232,15 +297,51 @@ function targetCells(s, id, kind, from = charById(s, id).pos) {
   if (kind === 'interfere') {
     const spec = CHARS[id].interfere;
     if (!spec) return [];
-    if (spec.type === 'object') return adjacent.filter((p) => removable(s, id, p));
-    // 属性の干渉は、相手のいるマスを指定する。魔王軍の番には相手が動いたあとなので、どの相手も選べる
-    return s.chars.filter((c) => CHARS[c.id].side !== side && (side === 'demon' || dist(from, c.pos) === 1)).map((c) => c.pos);
+    // 味方に作用する能力は、届く距離の味方（自分は除く）
+    if (spec.ally) return s.chars.filter((c) => c.id !== id && CHARS[c.id].side === side && dist(from, c.pos) <= reach(id)).map((c) => c.pos);
+    // 相手を指定する。魔王軍の番には相手が動いたあとなので、どの相手も選べる。どっしりした相手には効かない
+    return s.chars.filter((c) => CHARS[c.id].side !== side && !CHARS[c.id].steady &&
+      (side === 'demon' || dist(from, c.pos) <= reach(id))).map((c) => c.pos);
   }
   const spec = CHARS[id].support;
   if (!spec) return [];
+  const hero = s.hero.pos;
+  if (spec.act === 'guard' || spec.act === 'rock') return dist(from, hero) === 1 ? [{ ...hero }] : [];
+  if (spec.act === 'potion') return dist(from, hero) <= (spec.range || 1) ? [{ ...hero }] : [];
+  // 予言は、どこにいても勇者の隣のマスを選べる
+  if (spec.act === 'prophecy') return neighbors(hero).filter((p) => !wallAt(s, p));
+  if (spec.act === 'clear') return adjacent.filter((p) => clearable(s, side, p));
+  if (spec.act === 'haul') return adjacent.filter((p) => haulDestinations(s, from, p).length > 0);
   // 物も罠も、勇者がいなければ通ったマスにも置ける
-  return adjacent.filter((p) => !same(p, DOOR) && !same(p, s.hero.pos) &&
+  return adjacent.filter((p) => !same(p, DOOR) && !same(p, hero) &&
     !s.items[key(p)] && !wallAt(s, p) && !(spec.trap && s.traps[key(p)]) && !occupied(s, p, id));
+}
+
+// リコが消せる物：見つけた罠、偽の宝箱、相手の壁
+function clearable(s, side, p) {
+  const k = key(p);
+  const wall = wallAt(s, p);
+  return (Boolean(s.traps[k]) && s.revealed.includes(k)) || s.items[k] === 'fake' || (Boolean(wall) && wall.owner !== side);
+}
+
+// ゴブが運べる物（物・壁・罠）があるマス p から、ずらせる先。actorPos の向きには運べない
+function haulDestinations(s, actorPos, p) {
+  const k = key(p);
+  const item = s.items[k];
+  const wall = wallAt(s, p);
+  const trap = s.traps[k];
+  if ((!item && !wall && !trap) || same(p, s.hero.pos)) return [];
+  return neighbors(p).filter((q) => {
+    const qk = key(q);
+    if (same(q, actorPos) || same(q, s.hero.pos) || same(q, DOOR) || charAt(s, q) || s.items[qk] || wallAt(s, q) || s.traps[qk]) return false;
+    if (trap && !canSetTrap(s, q)) return false;
+    if (wall) {
+      if (noEntry(q)) return false;
+      const moved = { ...s, walls: s.walls.filter((w) => w !== wall) };
+      if (!canReachDoor(moved, q)) return false;
+    }
+    return true;
+  });
 }
 
 // その行動を、いまの盤 t で指定してよいか
@@ -250,14 +351,19 @@ function canDo(t, side, op) {
   const c = charById(t, id);
   if (c.rest || c.stunned) return false;
   if (op.type === 'move') {
-    if (!Array.isArray(op.path) || !op.path.length) return false;
+    if (c.confused || !Array.isArray(op.path) || !op.path.length) return false;
     return op.path.every((p, i) => stepOptions(t, id, op.path.slice(0, i)).some((q) => same(p, q)));
   }
   const a = op.action;
+  // カエルは能力も足止め縄も使えない
+  if (c.frog) return false;
   const cells = targetCells(t, id, a.kind);
   const hits = (p) => Boolean(p) && cells.some((q) => same(p, q));
-  if (a.kind === 'interfere' && CHARS[id].interfere?.type === 'attr') {
-    return Boolean(CHARS[a.target]) && hits(charById(t, a.target).pos);
+  if (a.kind === 'interfere') {
+    return Boolean(CHARS[a.target]) && Boolean(charById(t, a.target)) && hits(charById(t, a.target).pos);
+  }
+  if (a.kind === 'support' && CHARS[id].support.act === 'haul') {
+    return canSupport(c) && hits(a.cell) && Boolean(a.to) && haulDestinations(t, c.pos, a.cell).some((q) => same(q, a.to));
   }
   if (a.kind === 'warp') return c.warp > 0 && Boolean(CHARS[a.target]) && CHARS[a.target].side === side && hits(a.cell);
   if (a.kind === 'wall') return c.wall > 0 && hits(a.cell);
@@ -305,7 +411,12 @@ function runOp(s, side, op, say, used) {
     return;
   }
   if (op.type === 'move') {
-    moveChar(s, c, op.path, say);
+    // 混乱したキャラは、決めた道ではなく、ターンの初めにランダムに歩いている
+    if (!c.confused) moveChar(s, c, op.path.slice(0, moveLimit(c)), say);
+    return;
+  }
+  if (c.frog) {
+    say(CHARS[id].name + ' はカエルなので、能力を使えない');
     return;
   }
   const a = op.action;
@@ -316,6 +427,25 @@ function runOp(s, side, op, say, used) {
   else resolvePlacement(s, side, a, say);
   say.cutin = null;
   say.skill = null;
+}
+
+// 解決に使う乱数（混乱・宝箱・あやしい薬）。resolve が受け取ったものを使う
+let rand = Math.random;
+const pick = (list) => list[Math.floor(rand() * list.length)];
+
+// 混乱したキャラは、移動できる歩数だけランダムに歩く
+function wander(s, c, say) {
+  if (c.rooted) return;
+  const path = [];
+  c.confused = false;
+  for (let i = 0; i < moveLimit(c); i++) {
+    const options = stepOptions(s, c.id, path).filter((p) => !charAt(s, p));
+    if (!options.length) break;
+    path.push(pick(options));
+  }
+  c.confused = true;
+  say(CHARS[c.id].name + ' は混乱して、ふらふら歩いた');
+  if (path.length) moveChar(s, c, path, say);
 }
 
 function moveChar(s, c, path, say) {
@@ -336,7 +466,7 @@ function moveChar(s, c, path, say) {
       say(name + ' は位置が変わったので、先へ進めなかった', c.pos, to);
       return;
     }
-    if (!inBoard(to) || noEntry(to) || same(to, s.hero.pos) || blockingItem(s, to) || wallAt(s, to) || charAt(s, to)) {
+    if (!inBoard(to) || noEntry(to) || same(to, s.hero.pos) || blockingItem(s, to, c.id) || wallAt(s, to) || charAt(s, to)) {
       arrived();
       say(name + ' はふさがれていて、先へ進めなかった', c.pos, to);
       return;
@@ -379,8 +509,10 @@ function resolve(s, plans, random = Math.random, onEvent = () => {}) {
     events.push(event);
     onEvent(event, s);
   };
+  rand = random;
   const used = {};
   for (const side of ['npc', 'demon']) {
+    for (const c of s.chars) if (c.confused && !c.rest && !c.stunned && CHARS[c.id].side === side) wander(s, c, say);
     for (const op of (plans[side] && plans[side].ops) || []) runOp(s, side, op, say, used);
   }
   say.day = true;
@@ -398,11 +530,20 @@ function resolve(s, plans, random = Math.random, onEvent = () => {}) {
     c.rest = c.nextRest;
     c.rooted = c.nextRooted;
     c.restReason = c.nextReason;
+    c.frog = c.nextFrog;
+    c.confused = c.nextConfused;
+    c.bribed = c.nextBribed;
     c.nextRest = false;
     c.nextRooted = false;
+    c.nextFrog = false;
+    c.nextConfused = false;
+    c.nextBribed = false;
     c.nextReason = '';
     c.stunned = false;
   }
+  // そのターンだけの助けは、ターンの終わりに消える
+  if (s.hero.prophecy && s.hero.prophecy.turn <= s.turn) s.hero.prophecy = null;
+  if (s.hero.gear && s.hero.gear.turn <= s.turn) s.hero.gear = null;
   if (!s.winner && s.turn % RECHARGE_EVERY === 0) recharge(s, say);
   s.log.push(...events);
   if (!s.winner) s.turn += 1;
@@ -423,7 +564,7 @@ function expireItems(s, say) {
 // 3 ターンごとに、減った回数が 1 ずつ戻る
 function recharge(s, say) {
   for (const c of s.chars) {
-    if (CHARS[c.id].support) c.uses = Math.min(CHARS[c.id].support.uses, c.uses + 1);
+    if (CHARS[c.id].support && !CHARS[c.id].support.noRecharge) c.uses = Math.min(CHARS[c.id].support.uses, c.uses + 1);
     if (CHARS[c.id].warp) c.warp = Math.min(CHARS[c.id].warp.uses, c.warp + 1);
     if (CHARS[c.id].wall) c.wall = Math.min(CHARS[c.id].wall.uses, c.wall + 1);
   }
@@ -461,7 +602,7 @@ function charTrap(s, c, say) {
   }
 
   // NPC 側が仕掛けた足止め縄は、魔王軍がかかる
-  if (side === 'demon' && s.snares.includes(k)) {
+  if (side === 'demon' && !CHARS[c.id].steady && s.snares.includes(k)) {
     s.snares = s.snares.filter((x) => x !== k);
     setRest(c, '足止め縄にかかった');
     c.stunned = true;
@@ -473,14 +614,6 @@ function charTrap(s, c, say) {
   return stop;
 }
 
-// 干渉で消せる物があるか。壁は相手の陣営のものだけ
-function removable(s, id, p) {
-  const targets = CHARS[id].interfere.targets;
-  if (targets.includes(s.items[key(p)])) return true;
-  const wall = wallAt(s, p);
-  return Boolean(wall) && targets.includes('wall') && wall.owner !== CHARS[id].side;
-}
-
 function removeItem(s, k) {
   delete s.items[k];
   delete s.expires[k];
@@ -490,29 +623,62 @@ function resolveInterference(s, a, say) {
   const spec = CHARS[a.actor].interfere;
   if (!spec) return;
   const actor = charById(s, a.actor);
-  const title = CHARS[a.actor].name + ' の干渉「' + spec.label + '」';
-  if (spec.type === 'object') {
-    const k = key(a.cell);
-    if (dist(actor.pos, a.cell) !== 1 || !removable(s, a.actor, a.cell)) {
-      say(title + '：不発');
+  const target = charById(s, a.target);
+  const title = CHARS[a.actor].name + ' の「' + spec.label + '」';
+  if (!target || dist(actor.pos, target.pos) > reach(a.actor)) {
+    say(title + '：' + (target ? CHARS[a.target].name : '相手') + ' が届くところにいないので不発');
+    return;
+  }
+  const name = CHARS[target.id].name;
+  if (spec.ally) {
+    if (CHARS[target.id].side !== CHARS[a.actor].side) return;
+    const max = CHARS[target.id].support ? CHARS[target.id].support.uses : 0;
+    if (target.uses >= max) {
+      say(title + '：' + name + ' の回数はもう満タン');
       return;
     }
-    const item = s.items[k];
-    if (item) removeItem(s, k);
-    else s.walls = s.walls.filter((w) => w.k !== k);
-    say(title + '：' + (item ? ITEMS[item].name : '壁') + 'を消した', a.cell);
+    target.uses += 1;
+    say(title + '：' + name + ' の能力の回数が1回分戻った', target.pos);
     return;
   }
-  const target = charById(s, a.target);
-  if (dist(actor.pos, target.pos) !== 1) {
-    say(title + '：' + CHARS[a.target].name + ' が隣にいないので不発');
+  if (CHARS[target.id].steady) {
+    say(title + '：' + name + ' はどっしりしていて、びくともしない');
     return;
   }
-  // 属性に関係なく、どの相手にも効く
   if (spec.effect === 'root') {
     target.nextRooted = true;
     if (!target.nextRest) target.nextReason = '足止めされた';
-    say(title + '：' + CHARS[target.id].name + ' は次のターン移動できない');
+    say(title + '：' + name + ' は次のターン移動できない', target.pos);
+  } else if (spec.effect === 'press') {
+    setRest(target, 'のしかかられた');
+    setRest(actor, 'のしかかった');
+    say(title + '：' + name + ' と ' + CHARS[a.actor].name + ' は、次のターン休み', target.pos);
+  } else if (spec.effect === 'swap') {
+    const here = { ...actor.pos };
+    actor.pos = { ...target.pos };
+    target.pos = here;
+    say(title + '：' + name + ' と位置を入れ替えた', here, actor.pos);
+    charTrap(s, target, say);
+    charTrap(s, actor, say);
+  } else if (spec.effect === 'bribe') {
+    target.bribed = true;
+    target.nextBribed = true;
+    say(title + '：' + name + ' は、このターンと次のターン、NPCを攻撃しない', target.pos);
+  } else if (spec.effect === 'confuse') {
+    target.nextConfused = true;
+    if (!target.nextRest) target.nextReason = '混乱した';
+    say(title + '：' + name + ' は、次のターンの移動がランダムになる', target.pos);
+  } else if (spec.effect === 'pilfer') {
+    if (!target.uses) {
+      say(title + '：' + name + ' から取れる回数がなかった');
+      return;
+    }
+    target.uses -= 1;
+    say(title + '：' + name + ' の能力の回数を1減らした', target.pos);
+  } else if (spec.effect === 'frog') {
+    target.nextFrog = true;
+    if (!target.nextRest) target.nextReason = 'カエルにされた';
+    say(title + '：' + name + ' は次のターン、カエルになる', target.pos);
   } else {
     const d = { x: target.pos.x - actor.pos.x, y: target.pos.y - actor.pos.y };
     const messages = [];
@@ -524,7 +690,7 @@ function resolveInterference(s, a, say) {
       moved++;
       if (charTrap(s, target, (...args) => messages.push(args))) break;
     }
-    say(title + '：' + CHARS[target.id].name + ' を ' + moved + ' マス動かした', target.pos);
+    say(title + '：' + name + ' を ' + moved + ' マス動かした', target.pos);
     messages.forEach((args) => say(...args));
   }
 }
@@ -591,6 +757,10 @@ function resolvePlacement(s, side, a, say) {
   const spec = CHARS[a.actor].support;
   if (a.kind !== 'support' || !canSupport(actor)) return;
   actor.uses -= 1;
+  if (spec.act && spec.act !== 'item' && spec.act !== 'trap') {
+    useHelp(s, side, actor, spec, a, say);
+    return;
+  }
 
   let error = adjacentError;
   if (!error) {
@@ -616,18 +786,120 @@ function resolvePlacement(s, side, a, say) {
   }
 }
 
+// 物や罠を置く以外の、勇者に作用する能力
+function useHelp(s, side, actor, spec, a, say) {
+  const name = CHARS[actor.id].name;
+  const title = name + ' の「' + spec.label + '」';
+  const hero = s.hero.pos;
+  const near = (range) => dist(actor.pos, hero) <= range;
+  if (spec.act === 'guard') {
+    if (!near(1)) return say(title + '：勇者が隣にいないので不発');
+    s.hero.guard = s.turn;
+    say(title + '：勇者を包みこんだ。このターンに踏んだ罠は効かない', hero);
+  } else if (spec.act === 'rock') {
+    if (!near(1)) return say(title + '：勇者が隣にいないので不発');
+    say(title + '：勇者に岩が当たった（-' + spec.damage + '）', hero);
+    damage(s, spec.damage, say);
+  } else if (spec.act === 'potion') {
+    if (!near(spec.range || 1)) return say(title + '：勇者に届かないので不発');
+    const hp = pick([-25, -10, 10]);
+    if (hp > 0) {
+      s.hp = Math.min(100, s.hp + hp);
+      say(title + '：失敗して、勇者が元気になった（+' + hp + '）', hero);
+    } else {
+      say(title + '：勇者に薬がかかった（' + hp + '）', hero);
+      damage(s, -hp, say);
+    }
+  } else if (spec.act === 'prophecy') {
+    // 魔王軍には見せないので、マスは出さない
+    if (dist(a.cell, hero) !== 1) return say(title + '：勇者の隣でないので不発');
+    s.hero.prophecy = { cell: { ...a.cell }, turn: s.turn };
+    say(title + '：勇者の行き先を言い当てた');
+  } else if (spec.act === 'clear') {
+    const k = key(a.cell);
+    if (dist(actor.pos, a.cell) !== 1 || !clearable(s, side, a.cell)) return say(title + '：消せる物がないので不発');
+    const wall = wallAt(s, a.cell);
+    let what;
+    if (s.items[k] === 'fake') { removeItem(s, k); what = '偽の宝箱'; }
+    else if (wall && wall.owner !== side) { s.walls = s.walls.filter((w) => w !== wall); what = '壁'; }
+    else { what = TRAPS[s.traps[k]].name; removeTrap(s, k); }
+    say(title + '：' + what + 'を消した', a.cell);
+  } else if (spec.act === 'haul') {
+    if (dist(actor.pos, a.cell) !== 1 || !a.to || !haulDestinations(s, actor.pos, a.cell).some((q) => same(q, a.to))) {
+      return say(title + '：運べないので不発');
+    }
+    const from = key(a.cell);
+    const to = key(a.to);
+    const shown = [];
+    if (s.items[from]) {
+      s.items[to] = s.items[from];
+      if (s.expires[from]) s.expires[to] = s.expires[from];
+      removeItem(s, from);
+      shown.push(ITEMS[s.items[to]].name);
+    }
+    const wall = wallAt(s, a.cell);
+    if (wall) { wall.k = to; shown.push('壁'); }
+    if (s.traps[from]) {
+      const known = s.revealed.includes(from);
+      s.traps[to] = s.traps[from];
+      removeTrap(s, from);
+      if (known) { s.revealed.push(to); shown.push(TRAPS[s.traps[to]].name); }
+    }
+    // 伏せた罠だけを運んだときは、場所を出さない
+    if (shown.length) say(title + '：' + shown.join('と') + 'を運んだ', a.cell, a.to);
+    else say(name + ' が何かを運んだ');
+  }
+}
+
+// 宝箱から出るアイテム
+function openChest(s, say) {
+  const type = pick(GEAR_TYPES);
+  const gear = GEAR[type];
+  if (gear.hp) {
+    s.hp = Math.min(100, s.hp + gear.hp);
+    say('宝箱から' + gear.name + 'が出た（+' + gear.hp + '）');
+    return;
+  }
+  s.hero.gear = { type, turn: s.turn + 1 };
+  say('宝箱から' + gear.name + 'が出た（' + gear.note + '）');
+}
+
+const hasGear = (s, type) => Boolean(s.hero.gear) && s.hero.gear.type === type && s.hero.gear.turn === s.turn;
+
 function damage(s, amount, say) {
   if (s.winner) return;
+  if (hasGear(s, 'armor')) {
+    say('鎧のおかげで、ダメージを受けなかった');
+    return;
+  }
   s.hp = Math.max(0, s.hp - amount);
   if (s.hp > 0) return;
-  if (!s.reviveUsed && charById(s, 'lulu')) {
+  // 最後に踏んだセーブの光の場所で復活する。もう一度踏むまで、次の復活はない
+  if (s.hero.save) {
+    const at = freeCellNear(s, parseKey(s.hero.save));
+    s.hero.save = null;
+    s.revives += 1;
     s.reviveUsed = true;
-    s.hp = 50;
-    say('ルルの力で、勇者がHP50で復活した');
+    s.hp = REVIVE_HP;
+    s.hero.cursed = false;
+    if (at) s.hero.pos = at;
+    say('勇者はセーブした場所に戻り、HP' + REVIVE_HP + 'で復活した', s.hero.pos);
     return;
   }
   s.winner = 'demon';
   say('勇者は力尽きた。魔王軍の勝ち！');
+}
+
+// p か、そこから近い空いたマス（キャラと壁のないマス）
+function freeCellNear(s, p) {
+  const seen = new Set([key(p)]);
+  const queue = [p];
+  while (queue.length) {
+    const q = queue.shift();
+    if (!charAt(s, q) && !wallAt(s, q) && !blockingItem(s, q)) return { ...q };
+    for (const n of neighbors(q)) if (!seen.has(key(n))) { seen.add(key(n)); queue.push(n); }
+  }
+  return null;
 }
 
 // 勇者の攻撃 → 魔王軍の NPC への攻撃。このターン休んでいたキャラは、対象にも仕掛ける側にもならない。
@@ -635,14 +907,18 @@ function damage(s, amount, say) {
 function resolveAdjacency(s, say, random) {
   const pick = (list) => list[Math.floor(random() * list.length)];
   const awake = (side) => s.chars.filter((c) => CHARS[c.id].side === side && !c.rest);
-  let beaten = null;
+  const beaten = [];
   const nearHero = awake('demon').filter((c) => !c.nextRest && dist(c.pos, s.hero.pos) === 1);
-  if (nearHero.length) {
-    beaten = pick(nearHero);
-    setRest(beaten, '勇者の攻撃を受けた');
-    say('勇者の攻撃！ ' + CHARS[beaten.id].name + ' は次のターン休み');
+  // 剣を持っていると、2 体まで
+  const count = hasGear(s, 'sword') ? 2 : 1;
+  while (nearHero.length && beaten.length < count) {
+    const c = pick(nearHero);
+    nearHero.splice(nearHero.indexOf(c), 1);
+    beaten.push(c);
+    setRest(c, '勇者の攻撃を受けた');
+    say((count > 1 ? '勇者の剣の攻撃！ ' : '勇者の攻撃！ ') + CHARS[c.id].name + ' は次のターン休み');
   }
-  const attackers = awake('demon').filter((c) => !c.stunned && c !== beaten);
+  const attackers = awake('demon').filter((c) => !c.stunned && !c.bribed && !beaten.includes(c));
   const targets = awake('npc').filter((c) => !c.nextRest && attackers.some((d) => dist(c.pos, d.pos) === 1));
   if (targets.length) {
     const c = pick(targets);
@@ -722,6 +998,11 @@ function compare(a, b) {
 function heroIntent(s) {
   const here = s.hero.pos;
   const target = heroTarget(s);
+  // 予言されたマスへ進む（入れないときは、いつもどおり）
+  const told = s.hero.prophecy;
+  if (told && told.turn === s.turn && dist(told.cell, here) === 1 && !charAt(s, told.cell) && !wallAt(s, told.cell)) {
+    return { type: 'step', to: { ...told.cell }, target: { pos: told.cell, name: '予言のマス' } };
+  }
   for (const goal of [target, { pos: DOOR, name: '扉' }]) {
     const way = wayTo(s, goal.pos, true);
     if (way) return { type: 'step', to: way.cell, target: goal };
@@ -777,10 +1058,21 @@ function moveHero(s, say) {
   }
   const text = '勇者が進んだ（目標は' + intent.target.name + '）';
   const from = { ...hero.pos };
+  const revives = s.revives;
   hero.pos = { ...intent.to };
   say.walks = [{ id: 'hero', path: [from, { ...intent.to }] }];
   say(text, from, intent.to);
   enter(s, intent.to, say);
+  // ブーツを持っていると、もう 1 歩進む（復活して戻されたときは進まない）
+  if (hasGear(s, 'boots') && !s.winner && s.revives === revives) {
+    const next = heroIntent(s);
+    if (next.type !== 'step') return;
+    const here = { ...hero.pos };
+    hero.pos = { ...next.to };
+    say.walks = [{ id: 'hero', path: [here, { ...next.to }] }];
+    say('ブーツでもう1歩進んだ', here, next.to);
+    enter(s, next.to, say);
+  }
 }
 
 // 勇者がマスに入る。罠が先、アイテムが後。
@@ -793,26 +1085,37 @@ function enter(s, p, say) {
   const t = s.traps[k];
   if (t) {
     removeTrap(s, k);
-    if (t === 'dummy') say('床の模様はダミーだった');
-    else say('罠発動！ ' + TRAPS[t].name + (TRAPS[t].damage ? '（-' + TRAPS[t].damage + '）' : ''));
-    if (t === 'curse') hero.cursed = true;
-    if (TRAPS[t].damage) damage(s, TRAPS[t].damage, say);
+    if (hero.guard === s.turn) {
+      // ぷるぷるガード：罠を吸い込んで、効かない
+      say('罠が発動しかけたが、ぷるが吸い込んだ', p);
+    } else {
+      say('罠発動！ ' + TRAPS[t].name + '（-' + TRAPS[t].damage + '）');
+      if (t === 'curse') hero.cursed = true;
+      damage(s, TRAPS[t].damage, say);
+    }
   }
-  const item = s.items[k];
+  // 復活してセーブの場所に戻ったときは、このマスの物は取らない
+  const item = same(hero.pos, p) ? s.items[k] : null;
   if (item && !s.winner) {
-    delete s.items[k];
-    delete s.expires[k];
+    removeItem(s, k);
     const hp = ITEMS[item].hp;
-    say(ITEMS[item].name + 'を開けた（' + (hp > 0 ? '+' : '') + hp + '）');
-    if (hp > 0) s.hp = Math.min(100, s.hp + hp);
-    else damage(s, -hp, say);
+    if (item === 'chest') openChest(s, say);
+    else if (item === 'save') {
+      hero.save = k;
+      say('セーブの光に触れた。ここがセーブポイントになった', p);
+    } else {
+      say(ITEMS[item].name + 'を開けた（' + (hp > 0 ? '+' : '') + hp + '）');
+      if (hp > 0) s.hp = Math.min(100, s.hp + hp);
+      else damage(s, -hp, say);
+    }
   }
-  if (!s.winner && same(p, DOOR)) {
+  if (!s.winner && same(hero.pos, DOOR)) {
     s.winner = 'npc';
     say('勇者がボス部屋の扉に着いた。NPC側の勝ち！');
   }
 }
 
 export {
+  PICKS, DEFAULT_LINEUP, validPicks, GEAR, REVIVE_HP, COMMON, moveLimit, reach, haulDestinations, clearable,
   SIZE, COLS, ENTRANCE, DOOR, TRAP_POINTS, DRAW_TURN, TRAPS, ITEMS, CHARS, SIDE_NAME, key, parseKey, label, same, dist, inBoard, neighbors, noEntry, WARP_RANGE, RECHARGE_EVERY, WALL_MAX, wallAt, canReachDoor, newGame, charById, charAt, trapCost, canSetTrap, toggleSetupTrap, randomTraps, canSetChar, start, sense, emptyPlan, opActor, canSupport, stepOptions, targetCells, canDo, preview, validateOps, resolve, heroIntent, forecast
 };

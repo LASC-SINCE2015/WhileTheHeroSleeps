@@ -12,12 +12,18 @@ const at = (name) => {
 };
 const NPC_POS = { mina: at('C3'), rico: at('D3'), lulu: at('G3') };
 const DEMON_POS = { dogma: at('C8'), mimic: at('F8'), velg: at('G8') };
-const TRAPS = [{ pos: at('E4'), type: 'hole' }, { pos: at('B6'), type: 'dummy' }];
+const TRAPS = [{ pos: at('E4'), type: 'hole' }, { pos: at('B6'), type: 'hole' }];
 
+// 開始前に伏せられる数だけ準備で伏せ、残りは開始前に伏せたことにして盤に置く（開始前の罠が 0 の版でも、同じ盤で試す）
+const SETUP_TRAPS = TRAPS.slice(0, R.TRAP_POINTS);
 function started() {
   const m = createMatch();
-  assert.ok(submitSetup(m, 'demon', { positions: DEMON_POS, traps: TRAPS }).ok);
+  assert.ok(submitSetup(m, 'demon', { positions: DEMON_POS, traps: SETUP_TRAPS }).ok);
   assert.ok(submitSetup(m, 'npc', { positions: NPC_POS }).started);
+  for (const { pos, type } of TRAPS.slice(SETUP_TRAPS.length)) {
+    m.state.traps[R.key(pos)] = type;
+    m.trapHistory.push({ k: R.key(pos), type, turn: 0 });
+  }
   return m;
 }
 
@@ -37,7 +43,7 @@ function test(name, fn) {
 
 test('2人の準備がそろうと始まる。準備中は相手の置き方が見えない', () => {
   const m = createMatch();
-  assert.ok(submitSetup(m, 'demon', { positions: DEMON_POS, traps: TRAPS }).ok);
+  assert.ok(submitSetup(m, 'demon', { positions: DEMON_POS, traps: SETUP_TRAPS }).ok);
   const npc = getView(m, 'npc');
   assert.deepStrictEqual(npc.traps, {});
   assert.ok(npc.chars.every((c) => R.CHARS[c.id].side === 'npc'));
@@ -121,7 +127,6 @@ test('決着すると、途中で伏せたものも含めて答え合わせが�
   submitPlan(m, 'npc', []);
   submitPlan(m, 'demon', [{ type: 'ability', action: { actor: 'dogma', kind: 'support', cell: at('B8') } }]);
   m.state.hp = 10;
-  m.state.reviveUsed = true;
   m.state.traps[R.key(at('E3'))] = 'hole';
   submitPlan(m, 'npc', []);
   submitPlan(m, 'demon', []);
@@ -134,7 +139,7 @@ test('決着すると、途中で伏せたものも含めて答え合わせが�
 
 test('勇者向けの罠はNPCのキャラに効かない。止まらず、休まず、罠は残る。リコが通ると見える', () => {
   const m = started();
-  for (const [name, type] of [['B3', 'hole'], ['B4', 'curse'], ['D4', 'encounter']]) m.state.traps[R.key(at(name))] = type;
+  for (const [name, type] of [['B3', 'hole'], ['B4', 'curse'], ['D4', 'hole']]) m.state.traps[R.key(at(name))] = type;
   R.charById(m.state, 'lulu').pos = at('H5');
   submitPlan(m, 'npc', [{ type: 'move', id: 'mina', path: [at('B3')] }, { type: 'move', id: 'rico', path: [at('D4'), at('D5')] }]);
   submitPlan(m, 'demon', [], () => 0);
@@ -142,20 +147,24 @@ test('勇者向けの罠はNPCのキャラに効かない。止まらず、休�
   assert.ok(!R.charById(m.state, 'mina').rest);
   assert.ok(!R.charById(m.state, 'rico').rest);
   assert.strictEqual(m.state.traps[R.key(at('B3'))], 'hole');
-  assert.strictEqual(m.state.traps[R.key(at('D4'))], 'encounter');
+  assert.strictEqual(m.state.traps[R.key(at('D4'))], 'hole');
   assert.deepStrictEqual(m.state.revealed, [R.key(at('D4'))]);
   assert.ok(!m.frames.some((f) => f.text.includes('踏んだ')));
 });
 
-test('ヴェルグに干渉はない', () => {
+test('ヴェルグの号令は、2マス以内の味方の能力の回数を1戻す', () => {
   const m = started();
-  R.charById(m.state, 'mina').pos = at('G7');
-  assert.deepStrictEqual(R.targetCells(m.state, 'velg', 'interfere'), []);
-  assert.ok(!submitPlan(m, 'demon', [{ type: 'ability', action: { actor: 'velg', kind: 'interfere', target: 'mina' } }]).ok);
+  const dogma = R.charById(m.state, 'dogma');
+  dogma.uses = 0;
+  R.charById(m.state, 'velg').pos = { x: dogma.pos.x + 2, y: dogma.pos.y };
+  assert.ok(R.targetCells(m.state, 'velg', 'interfere').some((p) => R.same(p, dogma.pos)));
+  submitPlan(m, 'npc', []);
+  assert.ok(submitPlan(m, 'demon', [{ type: 'ability', action: { actor: 'velg', kind: 'interfere', target: 'dogma' } }], () => 0).ok);
+  assert.strictEqual(dogma.uses, 1);
 });
 
 test('弁当や光は、勇者がいなければ通ったマスにも置ける。勇者は最短で取りに行く。罠も置ける', () => {
-  for (const [actor, hp] of [['mina', 30], ['lulu', 20]]) {
+  for (const [actor, hp] of [['mina', 30], ['lulu', 0]]) {
     const m = started();
     m.state.traps = {};
     for (let i = 0; i < 2; i++) {
@@ -391,7 +400,7 @@ test('CPU同士で対戦すると、作戦はすべて受け付けられて決�
     assert.strictEqual(rec.turns.length, m.record.length);
     assert.strictEqual(rec.winner, m.state.winner);
     assert.ok(!text.includes('"x"'), '座標は "x,y" の文字列にする');
-    assert.ok(text.length < 30000, '記録は短くする: ' + text.length);
+    assert.ok(text.length < 45000, '記録は短くする: ' + text.length);
   }
 });
 
@@ -514,6 +523,20 @@ test('キャラごとの集計：能力の種類ごとの回数も数える（�
   assert.deepStrictEqual(all.chars.mina.skills, { support: 3, wall: 1, snare: 3 });
   assert.strictEqual(all.chars.mina.skillGames, 2);
   assert.deepStrictEqual(all.chars.velg.skills, { warp: 1 });
+});
+
+test('顔ぶれ：選んだ3人だけが盤に出る。正しくない顔ぶれは今の版の3人に戻す', () => {
+  assert.ok(R.validPicks('npc', ['lulu', 'mina', 'rico']));
+  assert.ok(!R.validPicks('npc', ['mina', 'mina', 'rico']), '同じキャラを2回');
+  assert.ok(!R.validPicks('npc', ['mina', 'rico']), '人数が足りない');
+  assert.ok(!R.validPicks('npc', ['mina', 'rico', 'dogma']), '相手の陣営のキャラ');
+  const m = createMatch({ npc: ['lulu', 'mina', 'rico'], demon: ['velg', 'dogma', 'mimic'] });
+  assert.deepStrictEqual(m.lineup, { npc: ['lulu', 'mina', 'rico'], demon: ['velg', 'dogma', 'mimic'] });
+  assert.strictEqual(m.state.chars.length, 6);
+  assert.ok(submitSetup(m, 'demon', { positions: DEMON_POS, traps: SETUP_TRAPS }).ok);
+  assert.ok(submitSetup(m, 'npc', { positions: NPC_POS }).started);
+  const fallback = createMatch({ npc: ['mina'], demon: ['dogma', 'mimic', 'velg'] });
+  assert.deepStrictEqual(fallback.lineup.npc, R.DEFAULT_LINEUP.npc);
 });
 
 if (failed.length) {
