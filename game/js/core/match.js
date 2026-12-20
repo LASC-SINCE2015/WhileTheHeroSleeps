@@ -5,9 +5,15 @@ import { viewFor } from './view.js';
 
 export const ROLES = ['npc', 'demon'];
 
-export function createMatch() {
+// lineup は両陣営の顔ぶれ（{ npc: [id×3], demon: [id×3] }）。省くと今の版の 3 人ずつ
+export function createMatch(lineup = R.DEFAULT_LINEUP) {
+  const state = R.newGame(lineup);
   return {
-    state: R.newGame(),
+    state,
+    lineup: {
+      npc: state.chars.map((c) => c.id).filter((id) => R.CHARS[id].side === 'npc'),
+      demon: state.chars.map((c) => c.id).filter((id) => R.CHARS[id].side === 'demon')
+    },
     setups: { npc: null, demon: null },
     plans: { npc: null, demon: null },
     // 試合後の答え合わせに使う、伏せられた罠の一覧
@@ -31,7 +37,7 @@ export function submitSetup(match, role, { positions = {}, traps = [] } = {}) {
   if (state.phase !== 'setup' || !ROLES.includes(role)) return fail('いまは準備できません');
   if (match.setups[role]) return fail('準備は送信済みです');
 
-  const test = R.newGame();
+  const test = R.newGame(match.lineup);
   test.chars.forEach((c) => { c.pos = { x: -1, y: -1 }; });
   const mine = test.chars.filter((c) => R.CHARS[c.id].side === role);
   for (const c of mine) {

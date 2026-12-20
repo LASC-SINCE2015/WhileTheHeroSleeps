@@ -73,16 +73,32 @@ const add = (p, d) => ({ x: p.x + d.x, y: p.y + d.y });
 const neighbors = (p) => DIRS.map((d) => add(p, d)).filter(inBoard);
 const noEntry = (p) => dist(p, ENTRANCE) <= 1 || dist(p, DOOR) <= 1;
 
-function newGame() {
-  // 何もしないと勇者が通る E 列は空けておく
-  const start = { mina: [1, 2], rico: [2, 2], lulu: [5, 2], dogma: [1, 5], mimic: [4, 5], velg: [5, 5] };
+// 選ぶ人数と、選ばなかったときの顔ぶれ（今の版の 3 人ずつ）
+const PICKS = 3;
+const DEFAULT_LINEUP = { npc: ['mina', 'rico', 'lulu'], demon: ['dogma', 'mimic', 'velg'] };
+// 準備の初めの位置の列。選んだ順に左から並べる（NPC 側は、何もしないと勇者が通る E 列を空けておく）
+const START_COLUMNS = { npc: [1, 2, 5], demon: [1, 4, 5] };
+
+// その陣営の顔ぶれとして正しいか（その陣営のキャラを、重ならずに PICKS 人）
+function validPicks(side, ids) {
+  return Array.isArray(ids) && ids.length === PICKS && new Set(ids).size === PICKS &&
+    ids.every((id) => Boolean(CHARS[id]) && CHARS[id].side === side);
+}
+
+function newGame(lineup = DEFAULT_LINEUP) {
+  const ids = ['npc', 'demon'].flatMap((side) => (validPicks(side, lineup[side]) ? lineup[side] : DEFAULT_LINEUP[side]));
+  const start = (id) => {
+    const side = CHARS[id].side;
+    const order = (validPicks(side, lineup[side]) ? lineup[side] : DEFAULT_LINEUP[side]).indexOf(id);
+    return { x: START_COLUMNS[side][order], y: side === 'npc' ? 2 : SIZE - 3 };
+  };
   return {
     phase: 'setup',
     turn: 1,
     hp: 100,
     hero: { pos: { ...ENTRANCE }, visited: [key(ENTRANCE)], cursed: false },
-    chars: Object.keys(CHARS).map((id) => ({
-      id, pos: { x: start[id][0], y: start[id][1] }, uses: CHARS[id].support ? CHARS[id].support.uses : 0,
+    chars: ids.map((id) => ({
+      id, pos: start(id), uses: CHARS[id].support ? CHARS[id].support.uses : 0,
       warp: CHARS[id].warp ? CHARS[id].warp.uses : 0,
       wall: CHARS[id].wall ? CHARS[id].wall.uses : 0,
       rest: false, rooted: false, nextRest: false, nextRooted: false, restReason: '', nextReason: '',
@@ -810,5 +826,6 @@ function enter(s, p, say) {
 }
 
 export {
+  PICKS, DEFAULT_LINEUP, validPicks,
   SIZE, COLS, ENTRANCE, DOOR, TRAP_POINTS, DRAW_TURN, TRAPS, ITEMS, CHARS, SIDE_NAME, key, parseKey, label, same, dist, inBoard, neighbors, noEntry, WARP_RANGE, RECHARGE_EVERY, WALL_MAX, wallAt, canReachDoor, newGame, charById, charAt, trapCost, canSetTrap, toggleSetupTrap, randomTraps, canSetChar, start, sense, emptyPlan, opActor, canSupport, stepOptions, targetCells, canDo, preview, validateOps, resolve, heroIntent, forecast
 };

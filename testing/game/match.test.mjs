@@ -493,6 +493,20 @@ test('キャラごとの集計：陣営の勝ち負けを、出たキャラ全�
   assert.strictEqual(tally([]).sides.npc.winRate, null);
 });
 
+test('顔ぶれ：選んだ3人だけが盤に出る。正しくない顔ぶれは今の版の3人に戻す', () => {
+  assert.ok(R.validPicks('npc', ['lulu', 'mina', 'rico']));
+  assert.ok(!R.validPicks('npc', ['mina', 'mina', 'rico']), '同じキャラを2回');
+  assert.ok(!R.validPicks('npc', ['mina', 'rico']), '人数が足りない');
+  assert.ok(!R.validPicks('npc', ['mina', 'rico', 'dogma']), '相手の陣営のキャラ');
+  const m = createMatch({ npc: ['lulu', 'mina', 'rico'], demon: ['velg', 'dogma', 'mimic'] });
+  assert.deepStrictEqual(m.lineup, { npc: ['lulu', 'mina', 'rico'], demon: ['velg', 'dogma', 'mimic'] });
+  assert.strictEqual(m.state.chars.length, 6);
+  assert.ok(submitSetup(m, 'demon', { positions: DEMON_POS, traps: TRAPS }).ok);
+  assert.ok(submitSetup(m, 'npc', { positions: NPC_POS }).started);
+  const fallback = createMatch({ npc: ['mina'], demon: ['dogma', 'mimic', 'velg'] });
+  assert.deepStrictEqual(fallback.lineup.npc, R.DEFAULT_LINEUP.npc);
+});
+
 if (failed.length) {
   console.log(count + ' 件成功、' + failed.length + ' 件失敗');
   process.exit(1);
