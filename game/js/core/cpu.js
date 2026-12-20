@@ -40,7 +40,7 @@ function heroValue(s) {
   if (s.winner === 'npc') return 3000;
   if (s.winner === 'demon') return -3000;
   if (s.winner === 'draw') return 0;
-  return s.hp + 22 * Math.sqrt(s.hp) + (s.reviveUsed ? 0 : 70) - 9 * doorSteps(s) -
+  return s.hp + 22 * Math.sqrt(s.hp) + (s.hero.save ? 60 : 0) - 9 * doorSteps(s) -
     (s.hero.cursed ? 14 : 0);
 }
 
@@ -136,8 +136,11 @@ function abilityCandidates(view, side) {
         const actions = [];
         if (kind === 'warp') {
           for (const cell of cells) for (const target of team) actions.push({ actor: c.id, kind, cell, target: target.id });
-        } else if (kind === 'interfere' && R.CHARS[c.id].interfere?.type === 'attr') {
+        } else if (kind === 'interfere') {
           for (const cell of cells) actions.push({ actor: c.id, kind, target: R.charAt(board, cell).id });
+        } else if (kind === 'support' && R.CHARS[c.id].support?.act === 'haul') {
+          const from = R.charById(board, c.id).pos;
+          for (const cell of cells) for (const to of R.haulDestinations(board, from, cell)) actions.push({ actor: c.id, kind, cell, to });
         } else {
           for (const cell of cells) actions.push({ actor: c.id, kind, cell });
         }
@@ -206,8 +209,8 @@ function chooseTraps(draft, random) {
   };
   draft.traps = {};
   // 合計 12 ポイントになる組み合わせ
-  for (const type of ['hole', 'hole', 'encounter', 'dummy', 'dummy']) {
-    R.toggleSetupTrap(draft, pickCell(), type);
+  for (let i = 0; i < 50 && R.trapCost(draft) < R.TRAP_POINTS && cells.length; i++) {
+    R.toggleSetupTrap(draft, pickCell(), 'hole');
   }
 }
 
@@ -218,8 +221,19 @@ export function createCpu(role, random = Math.random) {
   return {
     role,
     // submitSetup に渡す形で返す
-    setup() {
-      const draft = R.newGame();
+    // 3 人選び。今は CPU は顔ぶれをランダムに選ぶ
+    pick() {
+      const ids = Object.keys(R.CHARS).filter((id) => R.CHARS[id].side === role);
+      const chosen = [];
+      while (chosen.length < R.PICKS) {
+        const id = ids[Math.floor(random() * ids.length)];
+        if (!chosen.includes(id)) chosen.push(id);
+      }
+      return chosen;
+    },
+    // submitSetup に渡す形で返す。lineup は試合の顔ぶれ（省くと今の版の 3 人ずつ）
+    setup(lineup) {
+      const draft = R.newGame(lineup);
       draft.chars = draft.chars.filter((c) => R.CHARS[c.id].side === role);
       // 初めの位置を、左右に少しずらす
       for (const c of draft.chars) {

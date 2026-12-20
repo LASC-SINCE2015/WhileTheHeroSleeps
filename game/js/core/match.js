@@ -47,7 +47,7 @@ export function submitSetup(match, role, { positions = {}, traps = [] } = {}) {
   }
   if (role === 'demon') {
     for (const { pos, type } of traps) {
-      const legal = isCell(pos) && ['hole', 'encounter', 'dummy'].includes(type) && !test.traps[R.key(pos)] &&
+      const legal = isCell(pos) && Boolean(R.TRAPS[type]) && R.TRAPS[type].cost !== null && !test.traps[R.key(pos)] &&
         R.toggleSetupTrap(test, pos, type);
       if (!legal) return fail('罠の置き方が正しくありません');
     }
