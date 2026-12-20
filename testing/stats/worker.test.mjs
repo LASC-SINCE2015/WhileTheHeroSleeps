@@ -14,7 +14,10 @@ function fakeD1() {
   db.exec(readFileSync(new URL('../../server/stats/schema.sql', import.meta.url), 'utf8'));
   const prepare = (sql, args = []) => ({
     bind: (...a) => prepare(sql, a),
-    run: async () => db.prepare(sql).run(...args),
+    run: async () => {
+      const r = db.prepare(sql).run(...args);
+      return { meta: { last_row_id: Number(r.lastInsertRowid), changes: Number(r.changes) } };
+    },
     all: async () => ({ results: db.prepare(sql).all(...args) })
   });
   return { prepare: (sql) => prepare(sql), raw: db };
@@ -96,6 +99,20 @@ await test('表のページが出る', async () => {
   const html = await res.text();
   assert.ok(res.headers.get('Content-Type').startsWith('text/html'));
   assert.ok(html.includes('ヴェルグ') && html.includes('66.7%'));
+});
+
+await test('残す件数を超えたら、古い試合から消す', async () => {
+  const small = { DB: fakeD1(), MAX_ROWS: '5', CLEAN_EVERY: '2' };
+  const base = { format: 1, npc: ['mina'], demon: ['dogma'], winner: 'npc', hp: 50, revive: false, abilities: {}, version: CONFIG.VERSION, mode: 'duo' };
+  for (let i = 1; i <= 12; i++) {
+    const res = await worker.fetch(new Request('https://example.workers.dev/match', {
+      method: 'POST', headers: { 'Content-Type': 'text/plain', Origin: SITE }, body: JSON.stringify({ ...base, turns: i })
+    }), small);
+    assert.strictEqual(res.status, 200);
+  }
+  const turns = small.DB.raw.prepare('SELECT turns FROM matches ORDER BY id').all().map((r) => r.turns);
+  // 12 件目のあとに 7 件目以前を消すので、8〜12 件目が残る
+  assert.deepStrictEqual(turns, [8, 9, 10, 11, 12]);
 });
 
 console.log(count + ' 件すべて成功');

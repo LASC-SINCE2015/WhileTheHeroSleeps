@@ -3,11 +3,17 @@
 // GET  /stats  … キャラごと・陣営ごとの集計（JSON）。?mode=all|duo|cpu、?version=0.1.9、?source=site|other
 // GET  /       … 同じ集計を表で見るページ
 // 名前・端末の情報・IP アドレスは保存しない。
+// D1 は無料プランだと 1 つのデータベースが 500MB まで。1 試合は約 180 バイトなので、
+// 新しい方から MAX_ROWS 試合だけを残し、それより古い試合は消す（200 万試合で約 360MB）。
 
 // 公開版の場所。ここから届いたものを source='site' として、手元の試験と分ける
 const SITE_ORIGIN = 'https://lasc-since2015.github.io';
 const MODES = ['solo-npc', 'solo-demon', 'duo'];
 const WINNERS = ['npc', 'demon', 'draw'];
+// 残す試合の数
+const MAX_ROWS = 2000000;
+// 古い試合を消すのは、この件数ごと（毎回だと書き込みの回数が増える）
+const CLEAN_EVERY = 1000;
 // キャラの名前（表示用）。知らない id は id のまま出す
 const NAMES = { mina: 'ミナ', rico: 'リコ', lulu: 'ルル', dogma: 'ドグマ', mimic: 'ミミック', velg: 'ヴェルグ' };
 
@@ -70,6 +76,15 @@ export function tally(rows) {
   };
 }
 
+// いちばん新しい id から数えて、残す件数より古い試合を消す。id は 1 ずつ増えるので、数えずに済む
+export async function trim(env, lastId) {
+  const max = Number(env.MAX_ROWS) || MAX_ROWS;
+  const every = Number(env.CLEAN_EVERY) || CLEAN_EVERY;
+  if (!Number.isInteger(lastId) || lastId <= max || lastId % every !== 0) return 0;
+  const res = await env.DB.prepare('DELETE FROM matches WHERE id <= ?').bind(lastId - max).run();
+  return res.meta.changes || 0;
+}
+
 async function stats(env, params) {
   const where = ['source = ?'];
   const args = [params.get('source') === 'other' ? 'other' : 'site'];
@@ -121,9 +136,10 @@ export default {
       let row = null;
       try { row = check(JSON.parse(text)); } catch (e) { row = null; }
       if (!row) return json({ ok: false }, 400, origin);
-      await env.DB.prepare('INSERT INTO matches (created_at, source, version, mode, npc, demon, winner, turns, hp, revive, abilities) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      const inserted = await env.DB.prepare('INSERT INTO matches (created_at, source, version, mode, npc, demon, winner, turns, hp, revive, abilities) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .bind(new Date().toISOString(), origin === SITE_ORIGIN ? 'site' : 'other', row.version, row.mode, row.npc, row.demon,
           row.winner, row.turns, row.hp, row.revive, row.abilities).run();
+      await trim(env, inserted.meta.last_row_id);
       return json({ ok: true }, 200, origin);
     }
     if (url.pathname === '/stats' && request.method === 'GET') return json(await stats(env, url.searchParams), 200, origin);
